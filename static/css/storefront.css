@@ -1,0 +1,360 @@
+/* ==========================================================================
+   Serba 10 Ribu Group - Warm Indonesian Morning Market Storefront System
+   Design System Tokens, Tactile Motion, Ticket Motif & Accessibility
+   ========================================================================== */
+
+:root {
+    --bg-paper: #FAF8F5;
+    --bg-subtle: #F3EFEA;
+    --surface-card: #FFFFFF;
+    --border-warm: #E6E0D6;
+    --border-strong: #D5CCC0;
+    --ink-primary: #181512;
+    --ink-secondary: #5C554E;
+    --ink-soft: #7A7269;
+    --brand-red: #E52329;
+    --brand-red-dark: #C4191F;
+    --brand-red-tint: #FEF2F2;
+    --stock-green: #15803D;
+    --stock-green-bg: #ECFDF3;
+    --warn-amber: #B45309;
+
+    /* Emil Kowalski Custom Easing Curves */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    caret-color: var(--brand-red);
+}
+
+::selection {
+    background-color: var(--brand-red);
+    color: #FFFFFF;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Base Interaction & Accessibility Affordances (antislop R-32 & R-39) */
+a[href],
+button:not(:disabled),
+summary,
+select,
+label[for],
+[role="button"],
+[role="tab"] {
+    cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+:focus-visible {
+    outline: 2px solid var(--brand-red);
+    outline-offset: 2px;
+}
+
+/* Skip Link */
+.skip-link {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    z-index: 100;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: var(--ink-primary);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 13px;
+    transform: translateY(-160%);
+    transition: transform 180ms var(--ease-out);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
+/* Custom Palette Scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: var(--bg-paper);
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-soft);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Tactile Press Feedback (emil-design-eng: 140ms ease-out scale(0.97)) */
+.btn-tactile {
+    transition: transform 140ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+.btn-tactile:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+/* Single-Elevation Structural Card */
+.market-panel {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-warm);
+    border-radius: 16px;
+}
+
+.market-card {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-warm);
+    border-radius: 14px;
+    transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .market-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--border-strong);
+    }
+    .market-card:hover .card-media-zoom {
+        transform: scale(1.03);
+    }
+}
+
+.card-media-zoom {
+    transition: transform 240ms var(--ease-out);
+}
+
+/* Signature Price Stamp Motif (Rp10.000) */
+.price-ticket-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    color: var(--brand-red);
+    background-color: var(--brand-red-tint);
+    border: 1px dashed #F8B4B6;
+    border-radius: 8px;
+    padding: 3px 9px;
+    line-height: 1.2;
+}
+
+/* Branch Switcher Cards in Split Hub */
+.branch-selector-card {
+    background-color: var(--bg-paper);
+    border: 1.5px solid var(--border-warm);
+    border-radius: 14px;
+    transition: transform 150ms var(--ease-out), border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.branch-selector-card[aria-selected="true"] {
+    background-color: #FFFFFF;
+    border-color: var(--brand-red);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .branch-selector-card[aria-selected="false"]:hover {
+        background-color: #FFFFFF;
+        border-color: var(--border-strong);
+    }
+}
+
+.branch-selector-card:active {
+    transform: scale(0.985);
+}
+
+/* Web-GIS Interactive Map Container */
+#store-map {
+    width: 100%;
+    height: 310px;
+    z-index: 10;
+    background-color: var(--bg-subtle);
+}
+
+@media (min-width: 640px) {
+    #store-map {
+        height: 390px;
+    }
+}
+
+@media (min-width: 1024px) {
+    #store-map {
+        height: 100%;
+        min-height: 450px;
+    }
+}
+
+/* Leaflet Popup Customization */
+.leaflet-popup-content-wrapper {
+    border-radius: 14px !important;
+    border: 1px solid var(--border-warm) !important;
+    box-shadow: 0 12px 28px rgba(24, 21, 18, 0.14) !important;
+    padding: 2px !important;
+}
+.leaflet-popup-content {
+    margin: 10px 12px !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+.leaflet-container a.leaflet-popup-close-button {
+    color: var(--ink-secondary) !important;
+    padding: 6px 8px 0 0 !important;
+}
+
+/* User GPS Marker Pulse (Paused after 4 cycles or under reduced motion) */
+.leaflet-user-dot {
+    width: 18px;
+    height: 18px;
+    background: #1D4ED8;
+    border: 3px solid #FFFFFF;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.45);
+}
+
+/* Status Dot subtle indicator (max 3 pulses on load so nothing loops >5s without pause, R-39) */
+@keyframes pulse-three {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.88); }
+}
+.status-dot-live {
+    animation: pulse-three 1.4s ease-in-out 3;
+}
+
+/* Curated SVG Category Ticket Canvas for Photoless Menus */
+.culinary-ticket-canvas {
+    background-color: var(--bg-subtle);
+    background-image: radial-gradient(circle at 85% 18%, rgba(229, 35, 41, 0.06) 0%, transparent 52%);
+    position: relative;
+}
+
+/* Catalog Transition State during Zero-Reload Branch Switch */
+.catalog-stage {
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.catalog-stage.is-switching {
+    opacity: 0.45;
+    transform: translateY(3px);
+    pointer-events: none;
+}
+
+/* Drawers & Sheets (Quick-View Modal & Daftar Incaran Drawer) */
+.sheet-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 190ms var(--ease-out);
+}
+.sheet-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Right Drawer on Desktop, Bottom Sheet on Mobile */
+.plan-drawer-panel {
+    transform: translateY(100%);
+    transition: transform 260ms var(--ease-drawer);
+}
+.plan-drawer-panel.is-open {
+    transform: translateY(0);
+}
+
+@media (min-width: 640px) {
+    .plan-drawer-panel {
+        transform: translateX(100%);
+    }
+    .plan-drawer-panel.is-open {
+        transform: translateX(0);
+    }
+}
+
+/* Quick-View Dialog Panel (scales from 0.96, never scale(0), emil-design-eng) */
+.quickview-panel {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+.quickview-panel.is-open {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    pointer-events: auto;
+    transition: opacity 230ms var(--ease-drawer), transform 230ms var(--ease-drawer);
+}
+
+/* Hero One-Time Entrance */
+@keyframes hero-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.hero-entrance {
+    animation: hero-enter 320ms var(--ease-out) both;
+}
+
+/* Skeleton Shimmer (bounded when loading) */
+@keyframes skeleton-pulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.95; }
+}
+.skeleton-block {
+    background-color: var(--bg-subtle);
+    border-radius: 12px;
+    animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+
+/* Respect Reduced Motion Preference (antislop R-39 & emil-design-eng) */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    .hero-entrance,
+    .status-dot-live,
+    .skeleton-block {
+        animation: none !important;
+    }
+    .btn-tactile,
+    .market-card,
+    .card-media-zoom,
+    .branch-selector-card,
+    .catalog-stage,
+    .plan-drawer-panel,
+    .quickview-panel,
+    .sheet-backdrop {
+        transition-duration: 0.01ms !important;
+        transform: none !important;
+    }
+    .plan-drawer-panel:not(.is-open) {
+        display: none;
+    }
+}

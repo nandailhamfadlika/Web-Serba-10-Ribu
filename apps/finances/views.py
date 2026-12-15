@@ -2,26 +2,34 @@ import calendar
 import csv
 import json
 from datetime import date, timedelta
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
-from django.db.models import Sum, Count, Q
+from django.db import transaction
+from django.db.models import Sum, F, Value
+from django.db.models.functions import Greatest
+from django.utils import timezone
+from django.views.decorators.http import require_GET
 from apps.branches.models import Branch
-from apps.partners.models import Partner, DailyAttendance
+from apps.partners.models import Partner
 from apps.inventory.models import DailyStock
 from .models import DailyCashflow
+
+
+def _require_staff_json(request):
+    if not (request.user.is_authenticated and request.user.is_staff):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Akses ditolak. Silakan masuk sebagai staf.'},
+            status=403
+        )
+    return None
 
 
 @staff_member_required(login_url='admin:login')
 def monthly_matrix_view(request):
     """
-    Laporan 1: Matriks Summary Bulanan Mitra UMKM.
-    Mengadopsi format spreadsheet asli mitra:
-    - Baris: Nama Mitra
-    - Kolom: Hari ke 1 s.d. 31
-    - Nilai: Pcs terjual (0 untuk hari libur / absen)
-    - Kolom Rekap: Total Pcs, Total Bagi Hasil Mitra (Rp9.000/pcs), Margin Platform (Rp1.000/pcs).
+    Laporan 1: Matriks Summary Bulanan Mitra UMKM (1 s.d. 31 hari).
     """
     branches = Branch.objects.filter(is_active=True).order_by('name')
     selected_slug = request.GET.get('branch', 'ciomas')
@@ -29,57 +37,41 @@ def monthly_matrix_view(request):
     if not selected_branch and branches.exists():
         selected_branch = branches.first()
 
-    today = date.today()
+    today = timezone.localdate()
     try:
         year = int(request.GET.get('year', today.year))
         month = int(request.GET.get('month', today.month))
+        if not (1 <= month <= 12):
+            month = today.month
     except ValueError:
         year = today.year
         month = today.month
 
-    # Dapatkan jumlah hari dalam bulan terpilih (28 s.d. 31 hari)
     _, num_days = calendar.monthrange(year, month)
     days_range = list(range(1, num_days + 1))
 
-    # Ambil semua data stok harian di bulan & cabang terpilih
-    month_stocks = (
+    # Agregasi langsung di level database per partner & tanggal
+    month_agg = (
         DailyStock.objects
         .filter(branch=selected_branch, date__year=year, date__month=month)
-        .select_related('partner')
+        .annotate(sold_row=Greatest(F('stock_in') - F('stock_left'), Value(0)))
+        .values('partner_id', 'date__day')
+        .annotate(day_sold=Sum('sold_row'))
     )
 
-    # Petakan penjualan per partner dan per tanggal
-    # matrix_data[partner_id][day] = pcs_terjual
     sales_map = {}
-    for st in month_stocks:
-        pid = st.partner_id
-        day = st.date.day
-        if pid not in sales_map:
-            sales_map[pid] = {}
-        sales_map[pid][day] = sales_map[pid].get(day, 0) + st.stock_sold
+    for item in month_agg:
+        pid = item['partner_id']
+        day = item['date__day']
+        sales_map.setdefault(pid, {})[day] = item['day_sold'] or 0
 
-    # Ambil absensi libur untuk menandai 0
-    libur_map = {}
-    libur_qs = DailyAttendance.objects.filter(
-        branch=selected_branch, date__year=year, date__month=month, status='libur'
-    )
-    for att in libur_qs:
-        pid = att.partner_id
-        day = att.date.day
-        if pid not in libur_map:
-            libur_map[pid] = set()
-        libur_map[pid].add(day)
-
-    # Susun baris per partner
-    partners = Partner.objects.filter(is_active=True).order_by('name')
+    partners = list(Partner.objects.filter(is_active=True).order_by('name'))
     rows = []
     grand_totals_by_day = {d: 0 for d in days_range}
     grand_total_pcs = 0
 
     for p in partners:
         p_sales = sales_map.get(p.id, {})
-        p_libur = libur_map.get(p.id, set())
-
         day_values = []
         total_p_pcs = 0
 
@@ -101,13 +93,11 @@ def monthly_matrix_view(request):
             'margin': margin,
         })
 
-    # Export to CSV jika diminta
     if request.GET.get('export') == 'csv':
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = f'attachment; filename="Matriks_{selected_branch.slug}_{year}_{month:02d}.csv"'
         writer = csv.writer(response)
-        
-        # Header
+
         header = ['Nama Mitra', 'Rekening Bank', 'No Rekening'] + [f"Tgl {d}" for d in days_range] + ['Total Pcs', 'Bagi Hasil (Rp9k)', 'Margin (Rp1k)']
         writer.writerow(header)
 
@@ -119,7 +109,6 @@ def monthly_matrix_view(request):
                 r['total_pcs'], r['payout'], r['margin']
             ])
 
-        # Grand Total
         writer.writerow([
             'TOTAL KESELURUHAN', '', '',
             *[grand_totals_by_day[d] for d in days_range],
@@ -127,7 +116,6 @@ def monthly_matrix_view(request):
         ])
         return response
 
-    # Prepare data for sales trend chart (ApexCharts)
     chart_categories = [f"Tgl {d}" for d in days_range]
     chart_series_pcs = [grand_totals_by_day[d] for d in days_range]
     chart_series_omzet = [grand_totals_by_day[d] * 10000 for d in days_range]
@@ -164,9 +152,7 @@ def monthly_matrix_view(request):
 @staff_member_required(login_url='admin:login')
 def cashier_closure_view(request):
     """
-    Laporan 2: Daily Cashier Closure (Resume Kas Kasir Harian).
-    Rekonsiliasi uang fisik (uang besar, receh), penerimaan Gopay Merchant,
-    potongan pengeluaran kasir (gaji, makan, operasional), serta selisih balance.
+    Laporan 2: Daily Cashier Closure (Resume Kas Kasir Harian) dengan bulk_update atomik.
     """
     branches = Branch.objects.filter(is_active=True).order_by('name')
     selected_slug = request.GET.get('branch', 'ciomas')
@@ -174,7 +160,7 @@ def cashier_closure_view(request):
     if not selected_branch and branches.exists():
         selected_branch = branches.first()
 
-    today = date.today()
+    today = timezone.localdate()
     date_str = request.GET.get('date')
     if date_str:
         try:
@@ -184,14 +170,12 @@ def cashier_closure_view(request):
     else:
         target_date = today
 
-    # Ambil atau buat record cashflow untuk cabang dan tanggal ini
     cashflow, _ = DailyCashflow.objects.get_or_create(
         branch=selected_branch,
         date=target_date,
     )
 
-    # Hitung total teoritis dari penjualan hari ini dengan optimasi ORM select_related
-    today_stocks = (
+    today_stocks = list(
         DailyStock.objects
         .filter(branch=selected_branch, date=target_date)
         .select_related('partner', 'product')
@@ -202,31 +186,27 @@ def cashier_closure_view(request):
 
     if request.method == 'POST':
         try:
-            # 1. Update Sisa Sore / Tutup Toko untuk seluruh konsinyasi hari ini
+            now_ts = timezone.now()
+            stocks_to_update = []
+
             for stock in today_stocks:
                 sisa_key = f"stock_left_{stock.id}"
                 if sisa_key in request.POST:
                     try:
                         sisa_val = int(request.POST.get(sisa_key) or 0)
-                        stock.stock_left = max(0, min(stock.stock_in, sisa_val))
-                        # Pastikan jika payment_status kosong/belum ada, default ke 'pending' (Belum Ditentukan)
-                        if not stock.payment_status:
-                            stock.payment_status = 'pending'
-                        stock.save(update_fields=['stock_left', 'payment_status', 'updated_at'])
+                        clamped = max(0, min(stock.stock_in, sisa_val))
+                        new_pay_status = stock.payment_status or 'pending'
+                        if stock.stock_left != clamped or stock.payment_status != new_pay_status:
+                            stock.stock_left = clamped
+                            stock.payment_status = new_pay_status
+                            stock.updated_at = now_ts
+                            stocks_to_update.append(stock)
                     except (ValueError, TypeError):
                         pass
 
-            # Re-fetch stocks to get updated sold count & calculations
-            today_stocks = (
-                DailyStock.objects
-                .filter(branch=selected_branch, date=target_date)
-                .select_related('partner', 'product')
-                .order_by('partner__name', 'product__name')
-            )
             total_sold_pcs = sum(s.stock_sold for s in today_stocks)
             theoretical_revenue = total_sold_pcs * 10000
 
-            # 2. Rekonsiliasi Kasflow Fisik & QRIS
             cashflow.cash_uang_besar = int(request.POST.get('cash_uang_besar') or 0)
             cashflow.cash_uang_receh = int(request.POST.get('cash_uang_receh') or 0)
             cashflow.cash_setor = int(request.POST.get('cash_setor') or 0)
@@ -236,19 +216,24 @@ def cashier_closure_view(request):
             cashflow.cash_terpakai_operasional = int(request.POST.get('cash_terpakai_operasional') or 0)
             cashflow.notes = request.POST.get('notes', '').strip()
 
-            # Hitung selisih rekonsiliasi:
-            # Penerimaan Kasir Riil (Uang Setor + Gopay + Pengeluaran Toko) - Omzet Penjualan Barang
             total_realized = (
-                cashflow.cash_setor + 
-                cashflow.gopay_merchant + 
-                cashflow.total_operational_expenses
+                cashflow.cash_setor
+                + cashflow.gopay_merchant
+                + cashflow.total_operational_expenses
             )
             cashflow.selisih = total_realized - theoretical_revenue
-            cashflow.save()
+
+            with transaction.atomic():
+                if stocks_to_update:
+                    DailyStock.objects.bulk_update(
+                        stocks_to_update,
+                        ['stock_left', 'payment_status', 'updated_at']
+                    )
+                cashflow.save()
 
             messages.success(
                 request,
-                f"Tutup kasir & rekonsiliasi {selected_branch.name} tanggal {target_date.strftime('%d %B %Y')} berhasil disimpan! Sisa barang dan bukti transaksi langsung terdata otomatis."
+                f"Tutup kasir & rekonsiliasi {selected_branch.name} tanggal {target_date.strftime('%d %B %Y')} berhasil disimpan."
             )
             return redirect(f"{request.path}?branch={selected_branch.slug}&date={target_date.isoformat()}")
         except ValueError:
@@ -280,94 +265,71 @@ def cashier_closure_view(request):
 def branch_comparison_view(request):
     """
     Laporan 3: Head-to-Head Branch Comparison (Ciomas vs Dramaga).
-    Filter rentang waktu: 1W (1 Minggu), 2W (2 Minggu), 3W (3 Minggu), 1M (1 Bulan), 1Y (1 Tahun).
-    Menampilkan grafik interaktif perbandingan Omzet, Volume Penjualan, dan Mitra Aktif.
     """
     return render(request, 'reports/branch_comparison.html')
 
 
+@require_GET
 def branch_comparison_api(request):
     """
-    Endpoint JSON untuk data grafik komparasi Ciomas vs Dramaga.
-    Menerima query parameter: ?range=1W|2W|3W|1M|1Y
+    Endpoint JSON terproteksi staf untuk data grafik komparasi Ciomas vs Dramaga.
+    Dioptimasi dengan 1 query agregasi database tanpa iterasi baris Python.
     """
+    denied = _require_staff_json(request)
+    if denied:
+        return denied
+
     range_param = request.GET.get('range', '1W').upper()
-    today = date.today()
+    today = timezone.localdate()
 
-    if range_param == '1W':
-        days = 7
-    elif range_param == '2W':
-        days = 14
-    elif range_param == '3W':
-        days = 21
-    elif range_param == '1M':
-        days = 30
-    elif range_param == '1Y':
-        days = 365
-    else:
-        days = 7
-
+    days_lookup = {'1W': 7, '2W': 14, '3W': 21, '1M': 30, '1Y': 365}
+    days = days_lookup.get(range_param, 7)
     start_date = today - timedelta(days=days - 1)
 
-    # Generate dates list
     date_list = [start_date + timedelta(days=i) for i in range(days)]
     date_labels = [d.strftime('%d/%m') for d in date_list]
 
-    branches = Branch.objects.filter(slug__in=['ciomas', 'dramaga']).order_by('slug')
-    ciomas = branches.filter(slug='ciomas').first()
-    dramaga = branches.filter(slug='dramaga').first()
+    branches = {
+        b.slug: b.id
+        for b in Branch.objects.filter(slug__in=['ciomas', 'dramaga'])
+    }
+    ciomas_id = branches.get('ciomas')
+    dramaga_id = branches.get('dramaga')
+    branch_ids = [bid for bid in (ciomas_id, dramaga_id) if bid is not None]
 
-    # Query stocks in range
-    stocks_in_range = (
-        DailyStock.objects
-        .filter(date__gte=start_date, date__lte=today)
-        .values('date', 'branch__slug')
-        .annotate(
-            total_sold=Sum('stock_in') - Sum('stock_left'), # simplified estimate
-            total_in=Sum('stock_in'),
-            active_partners=Count('partner', distinct=True)
-        )
-    )
-
-    # Initialize daily time series
     ciomas_omzet = {d: 0 for d in date_list}
     dramaga_omzet = {d: 0 for d in date_list}
     ciomas_pcs = {d: 0 for d in date_list}
     dramaga_pcs = {d: 0 for d in date_list}
 
-    # Query precise stock sold
-    for st in DailyStock.objects.filter(date__gte=start_date, date__lte=today):
-        d = st.date
-        sold = st.stock_sold
-        omzet = sold * 10000
-        if st.branch_id == getattr(ciomas, 'id', None):
-            ciomas_pcs[d] = ciomas_pcs.get(d, 0) + sold
-            ciomas_omzet[d] = ciomas_omzet.get(d, 0) + omzet
-        elif st.branch_id == getattr(dramaga, 'id', None):
-            dramaga_pcs[d] = dramaga_pcs.get(d, 0) + sold
-            dramaga_omzet[d] = dramaga_omzet.get(d, 0) + omzet
+    if branch_ids:
+        aggregated = (
+            DailyStock.objects
+            .filter(date__gte=start_date, date__lte=today, branch_id__in=branch_ids)
+            .annotate(sold_row=Greatest(F('stock_in') - F('stock_left'), Value(0)))
+            .values('date', 'branch_id')
+            .annotate(total_sold=Sum('sold_row'))
+        )
+        for row in aggregated:
+            d = row['date']
+            if d not in ciomas_pcs:
+                continue
+            sold = row['total_sold'] or 0
+            omzet = sold * 10000
+            if row['branch_id'] == ciomas_id:
+                ciomas_pcs[d] = sold
+                ciomas_omzet[d] = omzet
+            elif row['branch_id'] == dramaga_id:
+                dramaga_pcs[d] = sold
+                dramaga_omzet[d] = omzet
 
-    # Format series data
     series_omzet = [
-        {
-            'name': 'Ciomas (Rp)',
-            'data': [ciomas_omzet[d] for d in date_list]
-        },
-        {
-            'name': 'Dramaga (Rp)',
-            'data': [dramaga_omzet[d] for d in date_list]
-        }
+        {'name': 'Ciomas (Rp)', 'data': [ciomas_omzet[d] for d in date_list]},
+        {'name': 'Dramaga (Rp)', 'data': [dramaga_omzet[d] for d in date_list]},
     ]
-
     series_pcs = [
-        {
-            'name': 'Ciomas (Pcs)',
-            'data': [ciomas_pcs[d] for d in date_list]
-        },
-        {
-            'name': 'Dramaga (Pcs)',
-            'data': [dramaga_pcs[d] for d in date_list]
-        }
+        {'name': 'Ciomas (Pcs)', 'data': [ciomas_pcs[d] for d in date_list]},
+        {'name': 'Dramaga (Pcs)', 'data': [dramaga_pcs[d] for d in date_list]},
     ]
 
     total_ciomas_omzet = sum(ciomas_omzet.values())

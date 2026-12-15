@@ -32,6 +32,7 @@ urlpatterns = [
     path('mitra/api/absensi/toggle/', partners_views.api_toggle_attendance),
     path('mitra/api/quick-create/', partners_views.api_create_partner_quick),
     path('laporan/api/komparasi/', finances_views.branch_comparison_api),
+    path('api/internal/cron/purge-proofs/', inventory_views.cron_purge_expired_proofs, name='cron_purge_proofs'),
 
     # 4. Public Web-GIS Storefront
     path('', include('apps.branches.urls', namespace='branches')),

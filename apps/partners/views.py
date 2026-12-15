@@ -1,12 +1,23 @@
 from datetime import date, timedelta
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.db import transaction
+from django.utils import timezone
 from apps.branches.models import Branch
 from .models import Partner, DailyAttendance
 from .forms import QuickPartnerForm
+
+
+def _require_staff_json(request):
+    if not (request.user.is_authenticated and request.user.is_staff):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Akses ditolak. Silakan masuk sebagai staf.'},
+            status=403
+        )
+    return None
 
 
 @staff_member_required(login_url='admin:login')
@@ -14,7 +25,7 @@ def attendance_h1_view(request):
     """
     Modul Operator-Assisted Absensi H-1.
     Admin/operator menginput kesiapan antar mitra untuk jadwal besok pagi
-    berdasarkan chat WhatsApp mitra.
+    berdasarkan konfirmasi WhatsApp mitra.
     """
     branches = Branch.objects.filter(is_active=True).order_by('name')
     selected_slug = request.GET.get('branch', 'ciomas')
@@ -22,69 +33,89 @@ def attendance_h1_view(request):
     if not selected_branch and branches.exists():
         selected_branch = branches.first()
 
-    # Default tanggal target: Besok (H-1)
+    today = timezone.localdate()
+
     target_date_str = request.GET.get('date')
     if target_date_str:
         try:
             target_date = date.fromisoformat(target_date_str)
         except ValueError:
-            target_date = date.today() + timedelta(days=1)
+            target_date = today + timedelta(days=1)
     else:
-        target_date = date.today() + timedelta(days=1)
-
-    today = date.today()
+        target_date = today + timedelta(days=1)
 
     if request.method == 'POST':
-        # Batch save attendance form
-        partner_ids = request.POST.getlist('partner_id')
-        updated_count = 0
+        raw_partner_ids = request.POST.getlist('partner_id')
+        valid_pids = []
+        for pid in raw_partner_ids:
+            try:
+                valid_pids.append(int(pid))
+            except (TypeError, ValueError):
+                continue
 
-        for pid in partner_ids:
+        partners_by_id = Partner.objects.filter(id__in=valid_pids, is_active=True).in_bulk()
+        existing_map = {
+            att.partner_id: att
+            for att in DailyAttendance.objects.filter(
+                branch=selected_branch,
+                date=target_date,
+                partner_id__in=partners_by_id.keys()
+            )
+        }
+
+        to_create = []
+        to_update = []
+
+        for pid, partner in partners_by_id.items():
             status = request.POST.get(f'status_{pid}')
             notes = request.POST.get(f'notes_{pid}', '').strip()
 
-            partner = Partner.objects.filter(id=pid).first()
-            if partner:
-                if status in ('hadir', 'libur'):
-                    DailyAttendance.objects.update_or_create(
-                        date=target_date,
-                        partner=partner,
-                        branch=selected_branch,
-                        defaults={
-                            'status': status,
-                            'notes': notes,
-                        }
-                    )
-                    updated_count += 1
-                elif notes:
-                    # Bila ada catatan khusus, simpan otomatis
-                    DailyAttendance.objects.update_or_create(
-                        date=target_date,
-                        partner=partner,
-                        branch=selected_branch,
-                        defaults={
-                            'status': 'hadir',
-                            'notes': notes,
-                        }
-                    )
-                    updated_count += 1
+            resolved_status = None
+            if status in ('hadir', 'libur'):
+                resolved_status = status
+            elif notes:
+                resolved_status = 'hadir'
 
+            if not resolved_status:
+                continue
+
+            existing = existing_map.get(pid)
+            if existing:
+                if existing.status != resolved_status or existing.notes != notes:
+                    existing.status = resolved_status
+                    existing.notes = notes
+                    to_update.append(existing)
+            else:
+                to_create.append(
+                    DailyAttendance(
+                        date=target_date,
+                        partner=partner,
+                        branch=selected_branch,
+                        status=resolved_status,
+                        notes=notes,
+                    )
+                )
+
+        with transaction.atomic():
+            if to_create:
+                DailyAttendance.objects.bulk_create(to_create)
+            if to_update:
+                DailyAttendance.objects.bulk_update(to_update, ['status', 'notes'])
+
+        processed_count = len(to_create) + len(to_update)
         messages.success(
             request,
-            f"Rekap absensi ({updated_count} mitra terisi) untuk jadwal {target_date.strftime('%d %B %Y')} berhasil disimpan."
+            f"Rekap absensi ({processed_count} perubahan tersimpan) untuk jadwal {target_date.strftime('%d %B %Y')} berhasil diperbarui."
         )
         return redirect(f"{request.path}?branch={selected_branch.slug}&date={target_date.isoformat()}")
 
-    # Ambil seluruh mitra aktif
-    partners = Partner.objects.filter(is_active=True).order_by('name')
+    partners = list(Partner.objects.filter(is_active=True).order_by('name'))
 
-    # Ambil record absensi yang sudah tercatat untuk tanggal & cabang ini
     attendances_map = {
         att.partner_id: att
         for att in DailyAttendance.objects.filter(branch=selected_branch, date=target_date)
     }
 
-    # Susun list partner beserta status absensinya
     partner_attendances = []
     hadir_count = 0
     libur_count = 0
@@ -132,9 +163,12 @@ def attendance_h1_view(request):
 @require_POST
 def api_toggle_attendance(request):
     """
-    Endpoint AJAX untuk toggle status absensi instan (1 klik) tanpa refresh.
-    Mendukung pemilik/operator mencicil input absensi sepanjang hari H-1.
+    Endpoint AJAX terproteksi staf untuk toggle status absensi instan tanpa refresh.
     """
+    denied = _require_staff_json(request)
+    if denied:
+        return denied
+
     partner_id = request.POST.get('partner_id')
     branch_id = request.POST.get('branch_id')
     date_str = request.POST.get('date')
@@ -142,19 +176,19 @@ def api_toggle_attendance(request):
     notes = request.POST.get('notes', '')
 
     if not partner_id or not branch_id or not date_str:
-        return JsonResponse({'status': 'error', 'message': 'Data tidak lengkap'}, status=400)
+        return JsonResponse({'status': 'error', 'message': 'Data tidak lengkap.'}, status=400)
 
     try:
         att_date = date.fromisoformat(date_str)
         partner = Partner.objects.get(id=partner_id)
         branch = Branch.objects.get(id=branch_id)
-    except Exception as e:
-        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+    except (ValueError, Partner.DoesNotExist, Branch.DoesNotExist):
+        return JsonResponse({'status': 'error', 'message': 'Mitra, cabang, atau tanggal tidak valid.'}, status=400)
 
     if status in ('belum', 'reset'):
         DailyAttendance.objects.filter(date=att_date, partner=partner, branch=branch).delete()
         new_status = 'belum'
-        msg = f"Absensi {partner.name} direset (Belum Konfirmasi)"
+        msg = f"Absensi {partner.name} direset ke Belum Konfirmasi"
     elif status in ('hadir', 'libur'):
         att, _ = DailyAttendance.objects.update_or_create(
             date=att_date,
@@ -166,9 +200,8 @@ def api_toggle_attendance(request):
             }
         )
         new_status = att.status
-        msg = f"Absensi {partner.name} diset [{status.upper()}]"
+        msg = f"Absensi {partner.name} diset ke {status.upper()}"
     else:
-        # Hanya perbarui catatan
         att = DailyAttendance.objects.filter(date=att_date, partner=partner, branch=branch).first()
         if att:
             att.notes = notes
@@ -178,7 +211,6 @@ def api_toggle_attendance(request):
             new_status = 'belum'
         msg = f"Catatan {partner.name} tersimpan"
 
-    # Hitung live counters terbaru
     total_partners = Partner.objects.filter(is_active=True).count()
     hadir_count = DailyAttendance.objects.filter(branch=branch, date=att_date, status='hadir').count()
     libur_count = DailyAttendance.objects.filter(branch=branch, date=att_date, status='libur').count()
@@ -201,14 +233,18 @@ def api_toggle_attendance(request):
 @require_POST
 def api_create_partner_quick(request):
     """
-    Endpoint AJAX untuk membuat mitra baru on-the-fly dari modal kasir POS.
+    Endpoint AJAX terproteksi staf untuk mendaftarkan mitra baru dari modal kasir POS.
     """
+    denied = _require_staff_json(request)
+    if denied:
+        return denied
+
     form = QuickPartnerForm(request.POST)
     if form.is_valid():
         partner = form.save()
         return JsonResponse({
             'status': 'success',
-            'message': f"Mitra [{partner.name}] berhasil didaftarkan!",
+            'message': f"Mitra [{partner.name}] berhasil didaftarkan.",
             'partner': {
                 'id': partner.id,
                 'name': partner.name,
@@ -216,9 +252,8 @@ def api_create_partner_quick(request):
                 'bank': partner.bank_name,
             }
         })
-    else:
-        errors = {field: errs[0] for field, errs in form.errors.items()}
-        return JsonResponse({
-            'status': 'error',
-            'errors': errors
-        }, status=400)
+    errors = {field: errs[0] for field, errs in form.errors.items()}
+    return JsonResponse({
+        'status': 'error',
+        'errors': errors
+    }, status=400)

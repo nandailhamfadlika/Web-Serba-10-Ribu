@@ -15,8 +15,8 @@
             
             <div>
                 <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-indigo-100 text-indigo-900 border border-indigo-300">
-                        ⚡ HEAD-TO-HEAD ANALYTICS
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-brand-50 text-brand-900 border border-brand-200">
+                        HEAD-TO-HEAD ANALYTICS
                     </span>
                     <span class="text-xs text-slate-500 font-semibold">
                         Performa Lintas Gerai Fisik Bogor
@@ -106,10 +106,10 @@
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
             <div>
                 <h2 class="text-base sm:text-lg font-black text-slate-900">
-                    📈 Perbandingan Tren Omzet Harian (Rp)
+                    Perbandingan Tren Omzet Harian (Rp)
                 </h2>
                 <p class="text-xs text-slate-500">
-                    Kuning: Cabang Ciomas | Biru: Cabang Dramaga
+                    Merah: Cabang Ciomas | Biru: Cabang Dramaga
                 </p>
             </div>
             <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">
@@ -151,8 +151,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function loadComparisonData(range) {
+        const winnerEl = document.getElementById('kpi-winner-name');
+        if (winnerEl) winnerEl.textContent = 'Memuat data...';
+
         fetch(`{% url 'finances:branch_comparison_api' %}?range=${range}`)
-            .then(res => res.json())
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
             .then(data => {
                 if (data.status !== 'success') return;
 
@@ -239,7 +245,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     volumeChart.render();
                 }
             })
-            .catch(err => console.error('Error fetching comparison data:', err));
+            .catch(err => {
+                console.error('Error fetching comparison data:', err);
+                const winnerEl = document.getElementById('kpi-winner-name');
+                if (winnerEl) winnerEl.textContent = 'Gagal memuat data';
+            });
     }
 
     // Initial load: 1W (1 Minggu)

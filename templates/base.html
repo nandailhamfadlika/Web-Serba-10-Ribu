@@ -1,19 +1,19 @@
+{% load static %}
 <!DOCTYPE html>
-<html lang="id" class="h-full bg-slate-50 antialiased scroll-smooth">
+<html lang="id" class="h-full antialiased">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Serba 10 Ribu Group | Sarapan & Kuliner Bogor Serba Rp10.000{% endblock %}</title>
-    
-    <!-- Meta tags SEO & PWA -->
-    <meta name="description" content="Jaringan gerai konsinyasi kuliner sarapan dan kudapan serba Rp10.000 di Bogor. Cabang Ciomas & Dramaga. Cek stok ready & lokasi terdekat.">
-    <meta name="theme-color" content="#e52329">
-    
-    <!-- Google Fonts: Plus Jakarta Sans -->
+    <title>{% block title %}Serba 10 Ribu Group | Pasar Sarapan & Kuliner UMKM Bogor{% endblock %}</title>
+
+    <meta name="description" content="Cek lokasi gerai fisik terdekat, stok menu sarapan pagi ini, dan jadwal kiriman mitra UMKM besok di Serba 10 Ribu Cabang Ciomas dan Dramaga Bogor.">
+    <meta name="theme-color" content="#E52329">
+
+    <!-- Google Fonts: Bricolage Grotesque (Display & Price) + Plus Jakarta Sans (UI & Body) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -24,20 +24,37 @@
                         'xs': '420px',
                     },
                     fontFamily: {
+                        display: ['"Bricolage Grotesque"', '"Plus Jakarta Sans"', 'sans-serif'],
                         sans: ['"Plus Jakarta Sans"', 'sans-serif'],
                     },
                     colors: {
+                        paper: {
+                            DEFAULT: '#FAF8F5',
+                            subtle: '#F3EFEA',
+                            border: '#E6E0D6',
+                            strong: '#D5CCC0',
+                        },
+                        ink: {
+                            DEFAULT: '#181512',
+                            muted: '#5C554E',
+                            soft: '#7A7269',
+                        },
                         brand: {
-                            50: '#fef2f2',
-                            100: '#fee2e2',
-                            200: '#fecaca',
-                            300: '#fca5a5',
-                            400: '#f87171',
-                            500: '#ef4444',
-                            600: '#e52329',
-                            700: '#b91c1c',
-                            800: '#991b1b',
-                            900: '#7f1d1d',
+                            50: '#FEF2F2',
+                            100: '#FEE2E2',
+                            200: '#FECACA',
+                            500: '#EF4444',
+                            600: '#E52329',
+                            700: '#C4191F',
+                            800: '#991B1B',
+                            900: '#7F1D1D',
+                        },
+                        pandan: {
+                            50: '#ECFDF3',
+                            100: '#DCFCE7',
+                            200: '#BBF7D0',
+                            700: '#15803D',
+                            800: '#166534',
                         }
                     }
                 }
@@ -47,140 +64,158 @@
 
     <!-- Leaflet.js CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    
-    <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        
-        /* Responsive map container styling */
-        #store-map {
-            height: 270px;
-            width: 100%;
-            z-index: 10;
-        }
-        @media (min-width: 640px) {
-            #store-map {
-                height: 360px;
-            }
-        }
-        @media (min-width: 768px) {
-            #store-map {
-                height: 430px;
-            }
-        }
 
-        /* Utility to hide horizontal scrollbar on mobile while keeping smooth touch swipe */
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        /* Custom marker pulse animation */
-        .leaflet-custom-pulse {
-            width: 18px;
-            height: 18px;
-            background: #e52329;
-            border: 3px solid #ffffff;
-            border-radius: 50%;
-            box-shadow: 0 0 0 0 rgba(229, 35, 41, 0.7);
-            animation: pulse-ring 2s infinite;
-        }
-        @keyframes pulse-ring {
-            0% { box-shadow: 0 0 0 0 rgba(229, 35, 41, 0.7); }
-            70% { box-shadow: 0 0 0 12px rgba(229, 35, 41, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(229, 35, 41, 0); }
-        }
-    </style>
+    <!-- Warm Morning Market Storefront Design System -->
+    <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=2.0">
 
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-full flex flex-col text-slate-800 bg-[#FAFAFA] selection:bg-brand-600 selection:text-white pb-16 sm:pb-0">
+<body class="min-h-full flex flex-col bg-paper text-ink pb-20 sm:pb-0">
+
+    <!-- Keyboard Skip Link -->
+    <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 
     <!-- Top Navigation Bar -->
-    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-red-100/90 shadow-2xs">
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-paper-border">
         <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-14 sm:h-16">
-                <!-- Brand Logo & Identity -->
-                <a href="{% url 'branches:home' %}" class="flex items-center gap-2 sm:gap-3 group min-h-[44px]">
-                    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white flex items-center justify-center p-0.5 border border-red-200 shadow-xs group-hover:scale-105 transition-transform overflow-hidden flex-shrink-0">
-                        <img src="/media/Logo/Serba10ribuciomas.jpeg" alt="Logo Serba 10 Ribu Group" class="w-full h-full object-contain">
+            <div class="flex items-center justify-between h-16 gap-3">
+
+                <!-- Official Brand Identity -->
+                <a href="{% url 'branches:home' %}" class="flex items-center gap-2.5 sm:gap-3 min-h-[44px] btn-tactile rounded-xl pr-1">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-paper-border p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                        <img id="header-brand-logo"
+                             src="{% if selected_branch %}{{ selected_branch.logo_url }}{% else %}/media/Logo/Serba10ribuciomas.jpeg{% endif %}"
+                             alt="Logo Resmi Serba 10 Ribu Group"
+                             width="44"
+                             height="44"
+                             class="w-full h-full object-contain">
                     </div>
                     <div>
-                        <div class="font-black text-slate-900 tracking-tight text-base sm:text-lg leading-tight flex items-center gap-1 sm:gap-1.5">
-                            <span>Serba 10 Ribu</span>
-                            <span class="text-[9px] sm:text-xs font-black px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">GROUP</span>
+                        <div class="font-display font-extrabold text-ink tracking-tight text-sm min-[360px]:text-base sm:text-lg leading-none flex items-center gap-1.5">
+                            <span class="truncate">Serba 10 Ribu</span>
+                            <span class="hidden min-[360px]:inline-block text-[11px] font-sans font-extrabold px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200">BOGOR</span>
                         </div>
-                        <div class="text-[10px] sm:text-[11px] text-slate-500 font-medium hidden sm:block">
-                            Kuliner Sarapan & Kudapan Bogor
-                        </div>
+                        <p class="text-[11px] text-ink-muted font-medium mt-1 hidden sm:block">
+                            Pasar Sarapan &amp; Kudapan UMKM Lokal
+                        </p>
                     </div>
                 </a>
 
-                <!-- Navigation Links for Public Storefront -->
-                <div class="flex items-center gap-2 sm:gap-3">
-                    <span class="inline-flex items-center px-2 py-1 sm:px-2.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 mr-1 sm:mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span class="hidden md:inline">Buka </span>06:00 - 10:00<span class="hidden sm:inline"> WIB</span>
-                    </span>
-                    <a href="{% url 'admin:index' %}" 
-                       class="text-xs font-bold text-slate-700 hover:text-brand-700 bg-white hover:bg-brand-50 border border-slate-200 hover:border-brand-200 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl transition-all min-h-[38px] sm:min-h-[40px] flex items-center gap-1.5 shadow-2xs">
-                        <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                <!-- Primary Navigation & Interactive Action Triggers -->
+                <nav aria-label="Navigasi Utama" class="flex items-center gap-2 sm:gap-2.5">
+                    <!-- Live Store Hours Status Badge -->
+                    <div id="header-open-pill"
+                         class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border
+                         {% if open_state and open_state.state == 'open' %}
+                             bg-pandan-50 text-pandan-800 border-pandan-200
+                         {% elif open_state and open_state.state == 'prep' %}
+                             bg-amber-50 text-amber-900 border-amber-200
+                         {% else %}
+                             bg-paper-subtle text-ink-muted border-paper-border
+                         {% endif %}">
+                        <span id="header-open-dot"
+                              class="w-2 h-2 rounded-full {% if open_state and open_state.state == 'open' %}bg-pandan-700 status-dot-live{% elif open_state and open_state.state == 'prep' %}bg-amber-600 status-dot-live{% else %}bg-ink-soft{% endif %}"></span>
+                        <span id="header-open-text">{% if open_state %}{{ open_state.label }}{% else %}Buka 06:00 - 10:00 WIB{% endif %}</span>
+                    </div>
+
+                    <!-- Interactive Offline Visit Checklist Trigger -->
+                    <button type="button"
+                            id="btn-open-plan-drawer"
+                            aria-haspopup="dialog"
+                            aria-controls="plan-drawer"
+                            class="btn-tactile inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-paper-subtle hover:bg-brand-50 text-ink hover:text-brand-700 border border-paper-border hover:border-brand-200 transition-colors">
+                        <svg class="w-4 h-4 text-brand-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                        </svg>
+                        <span class="hidden xs:inline">Incaran</span>
+                        <span id="header-plan-count" class="tabular-nums inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md text-[11px] font-extrabold bg-brand-600 text-white">0</span>
+                    </button>
+
+                    <!-- Staff Operational Portal Link -->
+                    <a href="{% url 'admin:index' %}"
+                       class="btn-tactile inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-ink bg-white hover:bg-paper-subtle border border-paper-border transition-colors">
+                        <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 11V7a5 5 0 0110 0v4"/>
                         </svg>
                         <span class="hidden sm:inline">Portal Staf</span>
-                        <span class="sm:hidden text-[11px]">Staf</span>
+                        <span class="sm:hidden">Staf</span>
                     </a>
-                </div>
+                </nav>
+
             </div>
         </div>
     </header>
 
-    <!-- Main Content Block -->
-    <main class="flex-grow">
+    <!-- Main Content Landmark -->
+    <main id="main-content" class="flex-grow">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer (Clean Red & White Culinary Theme) -->
-    <footer class="bg-white text-slate-600 py-10 mt-16 border-t border-red-100 shadow-xs">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:text-left">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-                <div>
-                    <div class="flex items-center gap-2.5 mb-3 justify-center sm:justify-start">
-                        <img src="/media/Logo/Serba10ribuciomas.jpeg" alt="Logo" class="w-8 h-8 object-contain rounded-lg border border-red-200 p-0.5">
-                        <h3 class="text-slate-900 font-extrabold text-base">Serba 10 Ribu Group Bogor</h3>
+    <!-- Grounded 3-Column Morning Market Footer -->
+    <footer class="bg-white border-t border-paper-border mt-16 pb-20 sm:pb-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-paper-subtle">
+                <div class="md:col-span-5">
+                    <div class="flex items-center gap-3 mb-3">
+                        <img src="/media/Logo/Serba10ribuciomas.jpeg"
+                             alt="Logo Serba 10 Ribu"
+                             width="36"
+                             height="36"
+                             class="w-9 h-9 object-contain rounded-lg border border-paper-border p-0.5 bg-white">
+                        <div>
+                            <h2 class="font-display font-extrabold text-base text-ink leading-tight">Serba 10 Ribu Group Bogor</h2>
+                            <p class="text-xs text-ink-muted font-medium">Konsinyasi Kuliner Sarapan UMKM Lokal</p>
+                        </div>
                     </div>
-                    <p class="text-xs sm:text-sm leading-relaxed text-slate-600">
-                        Pusat kuliner konsinyasi sarapan pagi serba Rp10.000 dengan sistem bagi hasil adil untuk puluhan mitra UMKM lokal di Kabupaten & Kota Bogor.
+                    <p class="text-xs sm:text-sm text-ink-muted leading-relaxed max-w-md">
+                        Gerai fisik kolaborasi puluhan mitra pembuat sarapan dan kudapan rumahan di Kabupaten Bogor. Seluruh porsi dijual seragam Rp10.000 dengan skema bagi hasil transparan.
                     </p>
                 </div>
-                <div>
-                    <h3 class="text-slate-900 font-extrabold text-base mb-2">Jaringan Gerai Fisik Resmi</h3>
-                    <ul class="text-xs sm:text-sm space-y-1.5 text-slate-600">
-                        <li>📍 <strong>Cabang Ciomas:</strong> Jl. Raya Ciomas No. 320</li>
-                        <li>📍 <strong>Cabang Dramaga:</strong> Jl. Raya Dramaga (Ruko Margajaya / Koridor IPB)</li>
-                        <li class="pt-1 text-brand-700 font-bold">⏰ Buka setiap pagi: Subuh s.d. Habis (10:00 WIB)</li>
+
+                <div class="md:col-span-4">
+                    <h2 class="font-display font-bold text-sm text-ink mb-3">Lokasi Gerai Fisik Resmi</h2>
+                    <ul class="space-y-2.5 text-xs sm:text-sm text-ink-muted">
+                        <li class="flex items-start gap-2">
+                            <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
+                                <circle cx="12" cy="11" r="3"/>
+                            </svg>
+                            <span><strong class="text-ink">Cabang Ciomas:</strong> Jl. Raya Ciomas No. 320, Pagelaran, Kec. Ciomas</span>
+                        </li>
+                        <li class="flex items-start gap-2">
+                            <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
+                                <circle cx="12" cy="11" r="3"/>
+                            </svg>
+                            <span><strong class="text-ink">Cabang Dramaga:</strong> Jl. Raya Dramaga, Komplek Ruko Margajaya (Koridor IPB)</span>
+                        </li>
                     </ul>
                 </div>
-                <div>
-                    <h3 class="text-slate-900 font-extrabold text-base mb-2">Aturan & Operasional</h3>
-                    <p class="text-xs sm:text-sm leading-relaxed text-slate-600">
-                        Gerai melayani pembelian langsung secara offline (tanpa delivery order). Silakan cek katalog live sebelum berkunjung ke gerai terdekat.
+
+                <div class="md:col-span-3">
+                    <h2 class="font-display font-bold text-sm text-ink mb-3">Jam &amp; Ketentuan Belanja</h2>
+                    <p class="text-xs sm:text-sm text-ink-muted leading-relaxed mb-3">
+                        Buka setiap hari pukul <strong class="text-ink tabular-nums">06:00 - 10:00 WIB</strong> (atau hingga porsi habis). Pembelian dilayani langsung di gerai tanpa layanan pesan antar.
                     </p>
+                    <div class="flex flex-wrap items-center gap-3 text-xs font-bold">
+                        <a href="#hub-lokasi" class="text-brand-700 hover:underline underline-offset-4">Peta Lokasi</a>
+                        <span class="text-paper-strong" aria-hidden="true">/</span>
+                        <a href="#etalase-menu" class="text-brand-700 hover:underline underline-offset-4">Cek Stok Pagi</a>
+                    </div>
                 </div>
             </div>
-            <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-                <p>&copy; 2026 Serba 10 Ribu Group. All rights reserved.</p>
-                <p>Platform Web-GIS Hyperlocal Store Locator & Live Consignment.</p>
+
+            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-muted">
+                <p>&copy; 2026 Serba 10 Ribu Group Bogor. Seluruh hak cipta dilindungi.</p>
+                <p>Sistem Informasi Web-GIS Lokasi Gerai &amp; Katalog Konsinyasi Harian.</p>
             </div>
         </div>
     </footer>
 
     <!-- Leaflet.js Script -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+
     {% block extra_scripts %}{% endblock %}
 </body>
 </html>

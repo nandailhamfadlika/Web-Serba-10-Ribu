@@ -1,15 +1,27 @@
-from datetime import date
-from django.shortcuts import render, redirect, get_object_or_404
+import hmac
+import os
+from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.http import JsonResponse
 from django.db.models import Sum, Count
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods
 from .models import DailyStock
 from .forms import DailyStockIntakeForm
+from .services import purge_h7_proof_batch
 from apps.branches.models import Branch
-from apps.partners.models import Partner
 from apps.partners.forms import QuickPartnerForm
 from apps.products.models import Product
+
+
+def _require_staff_json(request):
+    if not (request.user.is_authenticated and request.user.is_staff):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Akses ditolak. Silakan masuk sebagai staf.'},
+            status=403
+        )
+    return None
 
 
 @staff_member_required(login_url='admin:login')
@@ -25,7 +37,7 @@ def pos_intake_view(request):
     if not selected_branch and branches.exists():
         selected_branch = branches.first()
 
-    today = date.today()
+    today = timezone.localdate()
 
     if request.method == 'POST':
         form = DailyStockIntakeForm(request.POST, request.FILES, branch=selected_branch)
@@ -37,7 +49,6 @@ def pos_intake_view(request):
             new_prod_name = form.cleaned_data.get('new_product_name')
             new_prod_cat = form.cleaned_data.get('new_product_category')
 
-            # Jika kasir menginput menu baru on-the-fly
             if not product and new_prod_name:
                 product, _ = Product.objects.get_or_create(
                     name=new_prod_name.strip(),
@@ -54,7 +65,6 @@ def pos_intake_view(request):
                 messages.error(request, "Harap pilih menu yang ada atau isi nama menu baru.")
                 return redirect(f"{request.path}?branch={selected_branch.slug}")
 
-            # Update or create DailyStock record untuk hari ini
             daily_stock, created = DailyStock.objects.get_or_create(
                 date=today,
                 branch=selected_branch,
@@ -62,13 +72,12 @@ def pos_intake_view(request):
                 product=product,
                 defaults={
                     'stock_in': stock_in,
-                    'stock_left': stock_in, # Di awal pagi, sisa = barang masuk
+                    'stock_left': stock_in,
                     'proof_photo': proof_photo,
                 }
             )
 
             if not created:
-                # Jika sudah ada input sebelumnya hari ini, tambahkan kuantitas masuk
                 daily_stock.stock_in += stock_in
                 daily_stock.stock_left += stock_in
                 if proof_photo:
@@ -81,19 +90,21 @@ def pos_intake_view(request):
             else:
                 messages.success(
                     request,
-                    f"In-Take sukses! {stock_in} pcs [{product.name}] ({partner.name}) berhasil dicatat."
+                    f"In-Take tersimpan: {stock_in} pcs [{product.name}] ({partner.name}) berhasil dicatat."
                 )
 
             return redirect(f"{request.path}?branch={selected_branch.slug}")
         else:
-            messages.error(request, "Terjadi kesalahan pada data form in-take. Silakan periksa kembali.")
+            err_list = []
+            for errs in form.errors.values():
+                err_list.extend(errs)
+            detail = " ".join(str(e) for e in err_list) if err_list else "Silakan periksa kembali isian form."
+            messages.error(request, f"Gagal menyimpan data in-take. {detail}")
     else:
         form = DailyStockIntakeForm(branch=selected_branch)
 
-    # Form modal tambah mitra baru
     quick_partner_form = QuickPartnerForm()
 
-    # Rekap In-Take Hari Ini di Cabang Terpilih
     today_intakes = (
         DailyStock.objects
         .filter(branch=selected_branch, date=today)
@@ -101,7 +112,6 @@ def pos_intake_view(request):
         .order_by('-updated_at')
     )
 
-    # Agregasi ringkasan pagi
     summary_stats = today_intakes.aggregate(
         total_porsi=Sum('stock_in'),
         total_mitra=Count('partner', distinct=True)
@@ -124,19 +134,63 @@ def pos_intake_view(request):
     return render(request, 'pos/intake.html', context)
 
 
+@require_GET
 def api_partner_products(request, partner_id):
     """
-    API JSON untuk mengambil daftar menu produk yang terafiliasi dengan mitra tertentu.
-    Digunakan oleh dropdown dinamis saat kasir memilih mitra.
+    API JSON terproteksi staf untuk mengambil daftar menu produk mitra tertentu.
     """
+    denied = _require_staff_json(request)
+    if denied:
+        return denied
+
     branch_slug = request.GET.get('branch')
     products_qs = Product.objects.filter(partner_id=partner_id, is_active=True)
-    
+
     if branch_slug:
         products_qs = products_qs.filter(branch__slug=branch_slug)
 
     products_data = [
-        {'id': p.id, 'name': p.name, 'category': p.get_category_display()}
+        {
+            'id': p.id,
+            'name': p.name,
+            'category_code': p.category,
+            'category': p.get_category_display(),
+        }
         for p in products_qs
     ]
     return JsonResponse({'status': 'success', 'products': products_data})
+
+
+@require_http_methods(["GET", "POST"])
+def cron_purge_expired_proofs(request):
+    """
+    Endpoint otomatis pembersihan batch foto bukti H+7 setiap pukul 23:59 WIB (16:59 UTC).
+    Otorisasi:
+    - Vercel Cron (GET): wajib menyertakan header `Authorization: Bearer <CRON_SECRET>`.
+    - Manual Staf/Admin (POST): sesi staf terautentikasi beserta CSRF token.
+    """
+    expected_secret = os.environ.get('CRON_SECRET', '').strip()
+    auth_header = request.headers.get('Authorization', '').strip()
+
+    is_valid_cron = False
+    if expected_secret and auth_header.startswith('Bearer '):
+        provided_token = auth_header[7:].strip()
+        is_valid_cron = hmac.compare_digest(provided_token, expected_secret)
+
+    is_manual_staff = (
+        request.method == 'POST'
+        and request.user.is_authenticated
+        and request.user.is_staff
+    )
+
+    if not (is_valid_cron or is_manual_staff):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Otorisasi cron tidak valid.'},
+            status=401
+        )
+
+    result = purge_h7_proof_batch(days=7, dry_run=False)
+    return JsonResponse({
+        'status': 'success',
+        **result,
+    })

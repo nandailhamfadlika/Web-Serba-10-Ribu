@@ -84,22 +84,6 @@
     </div>
 </section>
 
-<!-- Feedback Messages -->
-{% if messages %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-    {% for message in messages %}
-    <div class="p-3.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-between shadow-sm
-        {% if message.tags == 'success' %}
-            bg-emerald-50 text-emerald-800 border border-emerald-300
-        {% else %}
-            bg-rose-50 text-rose-800 border border-rose-300
-        {% endif %}">
-        <span>{{ message }}</span>
-    </div>
-    {% endfor %}
-</div>
-{% endif %}
-
 <!-- Main POS Workplace Layout -->
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -211,9 +195,9 @@
                     </div>
 
                     <!-- Submit Button -->
-                    <button type="submit" 
+                    <button type="submit" id="btn-submit-pos-intake"
                             class="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold rounded-2xl shadow-lg shadow-brand-600/30 transition-all text-sm flex items-center justify-center gap-2 min-h-[48px]">
-                        <span>✓ Simpan In-Take Barang</span>
+                        <span>Simpan In-Take Barang</span>
                     </button>
 
                 </form>
@@ -225,24 +209,30 @@
         <div class="lg:col-span-7">
             <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 border border-slate-200">
                 
-                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
                     <div>
                         <h2 class="text-base font-extrabold text-slate-900">
-                            📋 Riwayat In-Take Pagi Ini
+                            Riwayat In-Take Pagi Ini
                         </h2>
                         <p class="text-xs text-slate-500">
                             {{ today_intakes|length }} catatan transaksi masuk hari ini
                         </p>
                     </div>
-                    <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                        Live Subuh Feed
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <label for="filter-pos-intakes" class="sr-only">Cari riwayat in-take</label>
+                        <input type="search" id="filter-pos-intakes" placeholder="Cari menu atau mitra..."
+                               class="text-xs rounded-xl border border-slate-200 px-3 py-1.5 bg-slate-50 focus:bg-white focus:border-brand-500 outline-none w-44 sm:w-52">
+                        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
+                            Live Subuh
+                        </span>
+                    </div>
                 </div>
 
                 {% if today_intakes %}
-                <div class="space-y-3">
+                <div class="space-y-3" id="pos-intakes-list">
                     {% for item in today_intakes %}
-                    <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-amber-50/40 transition-colors flex items-center justify-between gap-3">
+                    <div class="pos-intake-row p-3.5 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-red-50/30 transition-colors flex items-center justify-between gap-3"
+                         data-search="{{ item.product.name|lower }} {{ item.partner.name|lower }}">
                         
                         <div class="flex items-center gap-3">
                             <!-- Thumbnail / Icon -->
@@ -317,6 +307,7 @@
 
         <form id="form-quick-partner" class="space-y-3">
             {% csrf_token %}
+            <div id="quick-partner-feedback" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">
                     Nama Mitra UMKM <span class="text-rose-500">*</span>

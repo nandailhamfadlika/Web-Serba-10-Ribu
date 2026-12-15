@@ -68,6 +68,11 @@ class DailyStock(models.Model):
         indexes = [
             models.Index(fields=['date', 'branch'], name='idx_dstk_date_branch'),
             models.Index(fields=['partner', 'date'], name='idx_dstk_partner_date'),
+            models.Index(
+                fields=['date'],
+                name='idx_dstk_active_proof_date',
+                condition=~models.Q(proof_photo='') & models.Q(proof_photo__isnull=False),
+            ),
         ]
         constraints = [
             models.UniqueConstraint(

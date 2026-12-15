@@ -133,6 +133,17 @@
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
     <div class="bg-white rounded-3xl p-5 shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
         
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div class="w-full sm:w-72">
+                <label for="filter-matrix-partner" class="sr-only">Cari nama mitra UMKM</label>
+                <input type="search" id="filter-matrix-partner" placeholder="Cari nama mitra di tabel matriks..."
+                       class="w-full text-xs rounded-xl border border-slate-200 px-3.5 py-2.5 bg-slate-50 focus:bg-white focus:border-brand-500 outline-none">
+            </div>
+            <span id="matrix-row-count" class="text-xs font-bold text-slate-500">
+                Menampilkan {{ rows|length }} mitra aktif
+            </span>
+        </div>
+
         <div class="overflow-x-auto max-h-[700px] border border-red-100 rounded-2xl">
             <table class="w-full text-left text-xs border-collapse">
                 <thead class="sticky top-0 z-20 bg-red-100/90 backdrop-blur text-brand-950 border-b-2 border-red-200">
@@ -159,7 +170,8 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-medium bg-white">
                     {% for row in rows %}
-                    <tr class="hover:bg-amber-50/60 transition-colors">
+                    <tr class="matrix-partner-row hover:bg-amber-50/60 transition-colors"
+                        data-partner="{{ row.partner.name|lower }}">
                         <!-- Sticky Partner Name -->
                         <td class="py-2.5 px-3.5 sticky left-0 z-10 bg-white group-hover:bg-amber-50 border-r border-slate-200 font-extrabold text-slate-900 shadow-sm">
                             {{ row.partner.name }}
@@ -316,6 +328,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const chart = new ApexCharts(document.querySelector("#monthly-sales-chart"), options);
     chart.render();
+
+    const matrixSearch = document.getElementById('filter-matrix-partner');
+    const matrixCount = document.getElementById('matrix-row-count');
+    const matrixRows = document.querySelectorAll('.matrix-partner-row');
+    if (matrixSearch) {
+        matrixSearch.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            let shown = 0;
+            matrixRows.forEach(row => {
+                const match = (row.dataset.partner || '').includes(q);
+                row.style.display = match ? '' : 'none';
+                if (match) shown += 1;
+            });
+            if (matrixCount) {
+                matrixCount.textContent = `Menampilkan ${shown} dari ${matrixRows.length} mitra aktif`;
+            }
+        });
+    }
 });
 </script>
 {% endblock %}

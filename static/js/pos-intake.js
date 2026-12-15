@@ -132,10 +132,9 @@ function initPosIntake() {
 
                     if (data.products && data.products.length > 0) {
                         data.products.forEach(p => {
-                            const icon = p.category === 'makanan_berat' ? '🍱' : (p.category === 'snack' ? '🥐' : '🧃');
                             productTom.addOption({
                                 value: String(p.id),
-                                text: `${icon} ${p.name} (${p.category})`
+                                text: `${p.name} (${p.category})`
                             });
                         });
                         productTom.refreshOptions(false);
@@ -273,10 +272,48 @@ function initPosIntake() {
     }
 
     if (modal) {
-        // Klik di luar area modal untuk menutup
         modal.addEventListener('click', function (e) {
             if (e.target === modal) modal.classList.add('hidden');
         });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+                modal.classList.add('hidden');
+            }
+        });
+    }
+
+    // Live search filter on today's POS intake feed
+    const intakeFilterInput = document.getElementById('filter-pos-intakes');
+    if (intakeFilterInput) {
+        intakeFilterInput.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('.pos-intake-row').forEach(row => {
+                const hay = row.dataset.search || '';
+                row.style.display = hay.includes(q) ? '' : 'none';
+            });
+        });
+    }
+
+    // Prevent double-submit on main POS intake form
+    const mainPosForm = appContainer ? appContainer.querySelector('form[enctype="multipart/form-data"]') : null;
+    if (mainPosForm) {
+        mainPosForm.addEventListener('submit', function () {
+            const btn = document.getElementById('btn-submit-pos-intake');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span>Menyimpan In-Take...</span>';
+            }
+        });
+    }
+
+    const modalFeedback = document.getElementById('quick-partner-feedback');
+    function showModalFeedback(isError, text) {
+        if (!modalFeedback) return;
+        modalFeedback.textContent = text;
+        modalFeedback.className = isError
+            ? 'p-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200'
+            : 'p-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        modalFeedback.classList.remove('hidden');
     }
 
     if (quickPartnerForm) {
@@ -321,13 +358,12 @@ function initPosIntake() {
                     }
 
                     // Tutup modal dan reset form
+                    if (modalFeedback) modalFeedback.classList.add('hidden');
                     if (modal) modal.classList.add('hidden');
                     quickPartnerForm.reset();
-
-                    alert(`Sukses! Mitra "${data.partner.name}" berhasil ditambahkan dan otomatis dipilih.`);
                 } else {
-                    const errMsg = data.errors ? Object.values(data.errors).join('\n') : 'Terjadi kesalahan validasi.';
-                    alert('Gagal: ' + errMsg);
+                    const errMsg = data.errors ? Object.values(data.errors).join(' ') : (data.message || 'Terjadi kesalahan validasi.');
+                    showModalFeedback(true, 'Gagal: ' + errMsg);
                 }
             })
             .catch(err => {
@@ -336,7 +372,7 @@ function initPosIntake() {
                     submitBtn.textContent = 'Simpan & Pilih Mitra';
                 }
                 console.error('Error creating partner:', err);
-                alert('Terjadi kesalahan koneksi server.');
+                showModalFeedback(true, 'Terjadi kesalahan koneksi server. Silakan coba lagi.');
             });
         });
     }
