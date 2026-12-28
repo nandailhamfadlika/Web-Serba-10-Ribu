@@ -1224,6 +1224,21 @@
             padding: 0 !important;
             margin: auto !important;
         }
+
+        /* Subtle thin scrollbar for sticky desktop sidebar nav */
+        #admin-sidebar nav::-webkit-scrollbar {
+            width: 5px;
+        }
+        #admin-sidebar nav::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        #admin-sidebar nav::-webkit-scrollbar-thumb {
+            background: #e2e8f0;
+            border-radius: 9999px;
+        }
+        #admin-sidebar nav::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
     </style>
 
     {% block extrahead %}{% endblock %}
@@ -1252,11 +1267,11 @@
     <!-- Backdrop Overlay for Mobile Drawer -->
     <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden opacity-0 transition-opacity duration-300 md:hidden" aria-hidden="true"></div>
 
-    <!-- Sidebar Navigation: Responsive Drawer on Mobile, Fixed Sidebar on Desktop -->
-    <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white text-slate-700 flex flex-col -translate-x-full transition-transform duration-300 ease-in-out md:translate-x-0 md:static md:w-64 md:min-h-screen shadow-2xl md:shadow-xs border-r border-red-100/80">
+    <!-- Sidebar Navigation: Responsive Drawer on Mobile, Sticky Full-Height Sidebar on Desktop -->
+    <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-50 md:z-30 w-72 max-w-[85vw] bg-white text-slate-700 flex flex-col -translate-x-full transition-transform duration-300 ease-in-out md:translate-x-0 md:sticky md:top-0 md:self-start md:shrink-0 md:w-64 md:h-screen md:max-h-screen shadow-2xl md:shadow-xs border-r border-red-100/80">
         
         <!-- Brand Header in Sidebar with Official Logo & Mobile Close Button -->
-        <div class="p-4 sm:p-5 border-b border-red-100/70 bg-gradient-to-r from-red-50/60 to-white flex items-center justify-between gap-3">
+        <div class="shrink-0 p-4 sm:p-5 border-b border-red-100/70 bg-gradient-to-r from-red-50/60 to-white flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-red-200 p-0.5 shadow-xs flex-shrink-0 overflow-hidden">
                     <img src="/media/Logo/Serba10ribuciomas.jpeg" alt="Logo" class="w-full h-full object-contain">
@@ -1280,7 +1295,7 @@
         </div>
 
         <!-- Navigation Menu Groups -->
-        <nav class="flex-grow p-4 space-y-6 overflow-y-auto text-xs">
+        <nav class="flex-1 min-h-0 p-4 space-y-6 overflow-y-auto overscroll-contain text-xs">
             
             <!-- Group 0: Command Center -->
             <div>
@@ -1443,7 +1458,7 @@
         </nav>
 
         <!-- Sidebar User Footer (Clean Red-White Theme) -->
-        <div class="p-4 border-t border-red-100 bg-red-50/20 flex items-center justify-between text-xs">
+        <div class="shrink-0 p-4 border-t border-red-100 bg-red-50/20 flex items-center justify-between text-xs">
             <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-full bg-brand-100 border border-brand-300 flex items-center justify-center font-black text-brand-800">
                     {{ request.user.username|make_list|first|upper|default:"A" }}
