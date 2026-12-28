@@ -1,0 +1,428 @@
+{% extends 'admin/admin_base.html' %}
+{% load static %}
+
+{% block title %}Kelola Pengguna &amp; Role | Serba 10 Ribu{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+  #access-app {
+    --ax-paper: #FAF8F5;
+    --ax-subtle: #F3EFEA;
+    --ax-border: #E6E0D6;
+    --ax-border-strong: #D5CCC0;
+    --ax-ink: #181512;
+    --ax-muted: #5C554E;
+    --ax-brand: #E52329;
+    --ax-brand-dark: #C4191F;
+    --ax-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ax-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  #access-app .ax-display {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
+  #access-app h1 { margin-bottom: 0 !important; }
+
+  #access-app .ax-field {
+    width: 100% !important;
+    min-height: 42px !important;
+    padding: 8px 12px !important;
+    border: 1.5px solid var(--ax-border-strong) !important;
+    border-radius: 12px !important;
+    background-color: var(--ax-paper) !important;
+    color: var(--ax-ink) !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+  }
+  #access-app .ax-field:focus {
+    background-color: #FFFFFF !important;
+    border-color: var(--ax-brand) !important;
+    box-shadow: 0 0 0 3px rgba(229, 35, 41, 0.12) !important;
+    outline: none !important;
+  }
+  #access-app input[type="search"].ax-search {
+    padding: 8px 12px 8px 36px !important;
+    min-height: 42px !important;
+    border: 1.5px solid var(--ax-border) !important;
+    border-radius: 12px !important;
+    background-color: var(--ax-paper) !important;
+    color: var(--ax-ink) !important;
+    font-size: 12.5px !important;
+    box-shadow: none !important;
+    width: 100% !important;
+  }
+  #access-app input[type="search"].ax-search:focus {
+    background-color: #FFFFFF !important;
+    border-color: var(--ax-brand) !important;
+    box-shadow: 0 0 0 3px rgba(229, 35, 41, 0.12) !important;
+    outline: none !important;
+  }
+
+  #access-app .ax-tactile {
+    transition: transform 140ms var(--ax-ease-out), background-color 150ms var(--ax-ease-out), border-color 150ms var(--ax-ease-out), color 150ms var(--ax-ease-out);
+  }
+  #access-app .ax-tactile:active:not(:disabled) { transform: scale(0.97); }
+
+  #access-app .ax-drawer-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ax-ease-out);
+  }
+  #access-app .ax-drawer-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #access-app .ax-drawer-panel {
+    transform: translateY(100%);
+    transition: transform 180ms var(--ax-ease-out);
+    will-change: transform;
+  }
+  #access-app .ax-drawer-panel.is-open {
+    transform: translateY(0);
+    transition: transform 240ms var(--ax-ease-drawer);
+  }
+  @media (min-width: 640px) {
+    #access-app .ax-drawer-panel { transform: translateX(100%); }
+    #access-app .ax-drawer-panel.is-open { transform: translateX(0); }
+  }
+
+  #access-app .ax-toast {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+    transition: opacity 180ms var(--ax-ease-out), transform 220ms var(--ax-ease-drawer);
+    pointer-events: none;
+  }
+  #access-app .ax-toast.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    #access-app .ax-role-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--ax-border-strong);
+    }
+  }
+  #access-app .ax-role-card {
+    transition: transform 160ms var(--ax-ease-out), border-color 150ms var(--ax-ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #access-app *, #access-app *::before, #access-app *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="access-app"
+     data-save-user-url="{% url 'core_access:api_save_user' %}"
+     data-delete-user-base="/admin/akses/api/users/"
+     data-save-role-url="{% url 'core_access:api_save_role' %}"
+     data-delete-role-base="/admin/akses/api/roles/"
+     class="bg-[#FAF8F5] text-[#181512] -m-3.5 sm:-m-6 lg:-m-8 p-3.5 sm:p-6 lg:p-8 min-h-[calc(100vh-64px)] space-y-5">
+
+  <div class="hidden" aria-hidden="true">{% csrf_token %}</div>
+
+  <!-- Header & KPI Strip -->
+  <section class="bg-white border border-[#E6E0D6] rounded-2xl p-4 sm:p-5 space-y-4">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[#5C554E] mb-1">
+          <span class="inline-flex items-center gap-1.5 font-bold text-[#181512]">
+            <span class="w-2 h-2 rounded-full bg-[#E52329]" aria-hidden="true"></span>
+            Serba 10 Ribu
+          </span>
+          <span aria-hidden="true">/</span>
+          <span>Manajemen Akses &amp; Role Multi-Cabang</span>
+        </div>
+        <h1 class="ax-display text-xl sm:text-2xl font-extrabold text-[#181512] leading-tight">
+          Kelola Pengguna &amp; Hak Akses
+        </h1>
+        <p class="text-xs text-[#5C554E] mt-1 max-w-2xl">
+          Atur akun staf, template pewarisan izin lewat Role, override khusus per akun, dan isolasi cabang untuk gerai utama maupun mitra jaringan.
+        </p>
+      </div>
+    </div>
+
+    {% if not access_data.actor.is_master %}
+    <div class="p-3.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-xs flex items-start gap-2.5">
+      <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="M12 8v4"/>
+        <path d="M12 16h.01"/>
+      </svg>
+      <div class="leading-relaxed">
+        <strong>Mode Delegasi Terbatas:</strong> Anda hanya dapat melihat dan mengelola staf pada cabang yang ditugaskan kepada akun Anda, dengan batas izin tidak melebihi plafon izin milik Anda sendiri.
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-[#F3EFEA]">
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3">
+        <div class="text-xs font-semibold text-[#5C554E]">Akun Aktif</div>
+        <div id="ax-kpi-users" class="ax-display text-xl font-extrabold tabular-nums text-[#181512] mt-0.5">0</div>
+      </div>
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3">
+        <div class="text-xs font-semibold text-[#5C554E]">Jumlah Role</div>
+        <div id="ax-kpi-roles" class="ax-display text-xl font-extrabold tabular-nums text-[#181512] mt-0.5">0</div>
+      </div>
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3">
+        <div class="text-xs font-semibold text-[#5C554E]">Cabang Terkelola</div>
+        <div id="ax-kpi-branches" class="ax-display text-xl font-extrabold tabular-nums text-[#181512] mt-0.5">0</div>
+      </div>
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3">
+        <div class="text-xs font-semibold text-[#5C554E]">Status Isolasi</div>
+        <div id="ax-kpi-isolation" class="text-xs sm:text-sm font-bold text-[#181512] mt-1 flex items-center gap-1.5"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Segmented Tabs (Daftar Pengguna FIRST!) -->
+  <div class="bg-white border border-[#E6E0D6] rounded-2xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-1 overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Tab kelola akses">
+      <button id="ax-tab-users" type="button" role="tab" aria-selected="true" aria-controls="ax-panel-users"
+              class="ax-tactile px-4 py-2 min-h-[42px] rounded-xl text-xs font-bold inline-flex items-center gap-2 bg-[#FAF8F5] text-[#181512] border border-[#E6E0D6]">
+        <svg class="w-4 h-4 text-[#E52329] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span>Daftar Pengguna</span>
+        <span id="ax-tab-count-users" class="tabular-nums px-1.5 py-0.5 rounded-md bg-white border border-[#E6E0D6] text-xs">0</span>
+      </button>
+
+      <button id="ax-tab-roles" type="button" role="tab" aria-selected="false" aria-controls="ax-panel-roles"
+              class="{% if not access_data.actor.can_manage_roles %}hidden {% endif %}ax-tactile px-4 py-2 min-h-[42px] rounded-xl text-xs font-semibold inline-flex items-center gap-2 text-[#5C554E] border border-transparent hover:text-[#181512]">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span>Daftar Role</span>
+        <span id="ax-tab-count-roles" class="tabular-nums px-1.5 py-0.5 rounded-md bg-[#F3EFEA] text-[#5C554E] text-xs">0</span>
+      </button>
+    </div>
+
+    <button id="ax-primary-cta" type="button"
+            class="ax-tactile min-h-[42px] px-4 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 shrink-0">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12h14"/>
+        <path d="M12 5v14"/>
+      </svg>
+      <span id="ax-primary-cta-label">Tambah Pengguna</span>
+    </button>
+  </div>
+
+  <!-- PANEL 1: Daftar Pengguna -->
+  <section id="ax-panel-users" role="tabpanel" aria-labelledby="ax-tab-users" class="space-y-4">
+    <div class="bg-white border border-[#E6E0D6] rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center gap-3">
+      <div class="relative flex-1 min-w-0">
+        <label for="ax-user-search" class="sr-only">Cari username</label>
+        <svg class="w-4 h-4 text-[#5C554E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input id="ax-user-search" type="search" autocomplete="off" placeholder="Cari username..." class="ax-search" />
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="ax-filter-role" aria-label="Filter role" class="no-tomselect ax-field !w-auto min-w-[160px]"></select>
+        <select id="ax-filter-branch" aria-label="Filter cabang" class="no-tomselect ax-field !w-auto min-w-[160px]"></select>
+      </div>
+    </div>
+
+    <div class="hidden md:block bg-white border border-[#E6E0D6] rounded-2xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#FAF8F5] border-b border-[#E6E0D6] text-xs font-bold text-[#5C554E]">
+              <th class="px-5 py-3.5">Pengguna</th>
+              <th class="px-4 py-3.5">Role (Pewarisan)</th>
+              <th class="px-4 py-3.5">Cabang yang Dipegang</th>
+              <th class="px-4 py-3.5">Hak Akses Efektif</th>
+              <th class="px-5 py-3.5 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="ax-users-tbody" class="divide-y divide-[#F3EFEA] text-xs"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="ax-users-mobile" class="md:hidden space-y-3"></div>
+
+    <div id="ax-users-empty" class="hidden bg-white border border-dashed border-[#D5CCC0] rounded-2xl p-8 text-center">
+      <p class="text-sm font-bold text-[#181512]">Tidak ada pengguna yang cocok</p>
+      <p class="text-xs text-[#5C554E] mt-1">Ubah kata kunci pencarian atau filter role/cabang di atas.</p>
+    </div>
+  </section>
+
+  <!-- PANEL 2: Daftar Role -->
+  <section id="ax-panel-roles" role="tabpanel" aria-labelledby="ax-tab-roles" class="hidden space-y-4">
+    <div class="bg-white border border-[#E6E0D6] rounded-2xl p-4">
+      <h2 class="text-sm font-bold text-[#181512] m-0">Template Role &amp; Pewarisan Otomatis</h2>
+      <p class="text-xs text-[#5C554E] mt-0.5">
+        Saat izin di suatu Role diubah, semua akun yang mewarisi Role tersebut langsung ikut menyesuaikan (kecuali modul yang di-override manual per akun).
+      </p>
+    </div>
+    <div id="ax-roles-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+  </section>
+
+  <!-- SLIDE-OVER DRAWER: Tambah / Edit Pengguna -->
+  <div id="ax-user-backdrop" class="ax-drawer-backdrop fixed inset-0 z-50 bg-[#181512]/50 backdrop-blur-[2px]" aria-hidden="true"></div>
+  <aside id="ax-user-panel"
+         class="ax-drawer-panel fixed z-50 bottom-0 left-0 right-0 sm:top-0 sm:left-auto sm:w-[500px] sm:max-w-[95vw] max-h-[92vh] sm:max-h-none bg-white border-t sm:border-t-0 sm:border-l border-[#E6E0D6] rounded-t-2xl sm:rounded-none flex flex-col shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="ax-user-drawer-title" aria-hidden="true">
+
+    <div class="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+      <div class="w-10 h-1 rounded-full bg-[#D5CCC0]"></div>
+    </div>
+
+    <div class="px-5 py-4 border-b border-[#E6E0D6] flex items-start justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <h2 id="ax-user-drawer-title" class="ax-display text-base font-extrabold text-[#181512] m-0">Tambah Pengguna</h2>
+        <p class="text-xs text-[#5C554E] mt-0.5">Pilih role untuk mewarisi izin default, lalu sesuaikan cabang &amp; override bila perlu.</p>
+      </div>
+      <button id="ax-close-user-drawer" type="button" aria-label="Tutup panel pengguna"
+              class="ax-tactile w-10 h-10 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C554E] flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="ax-user-form" class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div id="ax-user-error" role="alert" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"></div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="space-y-1.5">
+          <label for="ax-uf-username" class="block text-xs font-bold text-[#181512]">Username <span class="text-[#E52329]">*</span></label>
+          <input id="ax-uf-username" type="text" required placeholder="contoh: kasir_dramaga2" class="ax-field" />
+        </div>
+        <div class="space-y-1.5">
+          <label for="ax-uf-password" class="block text-xs font-bold text-[#181512]">Kata Sandi <span id="ax-uf-pw-req" class="text-[#E52329]">*</span></label>
+          <input id="ax-uf-password" type="password" placeholder="Masukkan kata sandi" class="ax-field" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
+        <div class="space-y-1.5">
+          <label for="ax-uf-role" class="block text-xs font-bold text-[#181512]">Role (Template Pewarisan)</label>
+          <select id="ax-uf-role" class="no-tomselect ax-field"></select>
+        </div>
+        <label for="ax-uf-active" class="flex items-center justify-between gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] select-none cursor-pointer">
+          <span class="text-xs font-bold text-[#181512]">Status Akun Aktif</span>
+          <input id="ax-uf-active" type="checkbox" checked class="w-4 h-4 accent-[#E52329] rounded" />
+        </label>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#181512]">Cabang yang Dipegang <span class="text-[#E52329]">*</span></span>
+          <span id="ax-uf-branch-hint" class="text-xs text-[#5C554E]">Bisa pilih lebih dari 1</span>
+        </div>
+        <div id="ax-uf-branches" class="space-y-2"></div>
+      </div>
+
+      <div class="space-y-3 pt-2 border-t border-[#F3EFEA]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-[#181512]">Hak Akses Modul (4 Grup, 12 Izin)</div>
+            <div class="text-xs text-[#5C554E] mt-0.5">Ubah centang untuk membuat override khusus akun ini.</div>
+          </div>
+          <button id="ax-uf-reset-overrides" type="button"
+                  class="hidden ax-tactile px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] text-xs font-bold">
+            Reset ke Bawaan Role
+          </button>
+        </div>
+        <div id="ax-uf-perms" class="space-y-4"></div>
+      </div>
+    </form>
+
+    <div class="p-4 sm:p-5 border-t border-[#E6E0D6] bg-white shrink-0 flex items-center justify-end gap-2.5">
+      <button type="button" id="ax-cancel-user-drawer"
+              class="ax-tactile min-h-[44px] px-4 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-xs font-bold text-[#181512]">
+        Batal
+      </button>
+      <button type="submit" form="ax-user-form" id="ax-submit-user-btn"
+              class="ax-tactile min-h-[44px] px-5 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-extrabold">
+        Simpan Pengguna
+      </button>
+    </div>
+  </aside>
+
+  <!-- SLIDE-OVER DRAWER: Tambah / Edit Role -->
+  <div id="ax-role-backdrop" class="ax-drawer-backdrop fixed inset-0 z-50 bg-[#181512]/50 backdrop-blur-[2px]" aria-hidden="true"></div>
+  <aside id="ax-role-panel"
+         class="ax-drawer-panel fixed z-50 bottom-0 left-0 right-0 sm:top-0 sm:left-auto sm:w-[480px] sm:max-w-[95vw] max-h-[92vh] sm:max-h-none bg-white border-t sm:border-t-0 sm:border-l border-[#E6E0D6] rounded-t-2xl sm:rounded-none flex flex-col shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="ax-role-drawer-title" aria-hidden="true">
+
+    <div class="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+      <div class="w-10 h-1 rounded-full bg-[#D5CCC0]"></div>
+    </div>
+
+    <div class="px-5 py-4 border-b border-[#E6E0D6] flex items-start justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <h2 id="ax-role-drawer-title" class="ax-display text-base font-extrabold text-[#181512] m-0">Tambah Role</h2>
+        <p class="text-xs text-[#5C554E] mt-0.5">Hak akses bawaan otomatis diwarisi seluruh pengguna pada Role ini.</p>
+      </div>
+      <button id="ax-close-role-drawer" type="button" aria-label="Tutup panel role"
+              class="ax-tactile w-10 h-10 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C554E] flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="ax-role-form" class="flex-1 overflow-y-auto p-5 space-y-5">
+      <div id="ax-role-error" role="alert" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"></div>
+
+      <div class="space-y-1.5">
+        <label for="ax-rf-name" class="block text-xs font-bold text-[#181512]">Nama Role <span class="text-[#E52329]">*</span></label>
+        <input id="ax-rf-name" type="text" required placeholder="contoh: Supervisor Keuangan Wilayah" class="ax-field" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="ax-rf-desc" class="block text-xs font-bold text-[#181512]">Deskripsi Singkat</label>
+        <textarea id="ax-rf-desc" rows="2" placeholder="Menjelaskan cakupan tugas role ini..." class="ax-field resize-none"></textarea>
+      </div>
+
+      <div class="space-y-3 pt-2 border-t border-[#F3EFEA]">
+        <div class="text-xs font-bold text-[#181512]">Hak Akses Bawaan Role</div>
+        <div id="ax-rf-perms" class="space-y-4"></div>
+      </div>
+    </form>
+
+    <div class="p-4 sm:p-5 border-t border-[#E6E0D6] bg-white shrink-0 flex items-center justify-end gap-2.5">
+      <button type="button" id="ax-cancel-role-drawer"
+              class="ax-tactile min-h-[44px] px-4 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-xs font-bold text-[#181512]">
+        Batal
+      </button>
+      <button type="submit" form="ax-role-form" id="ax-submit-role-btn"
+              class="ax-tactile min-h-[44px] px-5 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-extrabold">
+        Simpan Role
+      </button>
+    </div>
+  </aside>
+
+  <!-- Toast -->
+  <div class="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] flex justify-end pointer-events-none" aria-live="polite">
+    <div id="ax-toast" class="ax-toast max-w-sm w-full sm:w-auto bg-white border border-[#E6E0D6] rounded-xl shadow-2xl px-4 py-3 flex items-center gap-3">
+      <div id="ax-toast-icon" class="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center shrink-0"></div>
+      <p id="ax-toast-msg" class="text-xs font-bold text-[#181512] m-0 leading-snug"></p>
+    </div>
+  </div>
+
+  {{ access_data|json_script:"access-initial-data" }}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/access-management.js' %}?v=20261228_v1"></script>
+{% endblock %}

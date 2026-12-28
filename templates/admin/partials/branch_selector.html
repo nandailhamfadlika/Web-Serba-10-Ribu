@@ -1,0 +1,27 @@
+{% if branches|length > 1 %}
+<div class="inline-flex items-center gap-2 bg-white border border-[#D5CCC0] rounded-xl px-3 py-1.5 min-h-[40px] shadow-2xs">
+  <svg class="w-4 h-4 text-[#E52329] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+    <circle cx="12" cy="10" r="3"/>
+  </svg>
+  <label for="header-branch-select" class="sr-only">Pilih cabang gerai</label>
+  <select id="header-branch-select"
+          aria-label="Pilih cabang gerai"
+          onchange="var u = new URL(window.location.href); u.searchParams.set('branch', this.value); window.location.href = u.toString();"
+          class="no-tomselect !border-0 !bg-transparent !shadow-none !p-0 !pr-6 text-xs font-extrabold text-[#181512] outline-none cursor-pointer">
+    {% for b in branches %}
+    <option value="{{ b.slug }}" {% if b.slug == selected_branch.slug %}selected{% endif %}>
+      {{ b.name }}{% if b.ownership_type == 'mitra' %} (Mitra){% endif %}
+    </option>
+    {% endfor %}
+  </select>
+</div>
+{% else %}
+<div class="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-xs font-bold">
+  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+    <circle cx="12" cy="10" r="3"/>
+  </svg>
+  <span>{{ selected_branch.name }}</span>
+</div>
+{% endif %}

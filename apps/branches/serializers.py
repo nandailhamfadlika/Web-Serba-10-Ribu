@@ -3,12 +3,14 @@ from .models import Branch
 
 class BranchSerializer(serializers.ModelSerializer):
     distance_km = serializers.SerializerMethodField()
+    logo_url = serializers.ReadOnlyField()
 
     class Meta:
         model = Branch
         fields = [
-            'id', 'name', 'slug', 'address', 'latitude', 'longitude',
-            'gmaps_url', 'opening_hours', 'is_active', 'distance_km'
+            'id', 'name', 'slug', 'ownership_type', 'owner_name', 'logo_url',
+            'address', 'latitude', 'longitude', 'gmaps_url', 'opening_hours',
+            'is_active', 'distance_km'
         ]
 
     def get_distance_km(self, obj):

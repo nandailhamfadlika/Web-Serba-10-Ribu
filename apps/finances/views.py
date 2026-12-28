@@ -12,7 +12,12 @@ from django.db.models.functions import Greatest
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 from apps.branches.models import Branch
-from apps.core.access import is_branch_admin, resolve_branch_for_user
+from apps.core.access import (
+    get_allowed_branches,
+    get_branch_partners_queryset,
+    resolve_branch_for_user,
+    user_has_feature,
+)
 from apps.partners.models import Partner
 from apps.inventory.models import DailyStock
 from .models import DailyCashflow
@@ -32,15 +37,17 @@ def monthly_matrix_view(request):
     """
     Laporan 1: Matriks Summary Bulanan Mitra UMKM (1 s.d. 31 hari).
     """
-    if is_branch_admin(request.user):
-        messages.error(request, "Menu ini khusus Owner / Admin Master.")
+    if not user_has_feature(request.user, 'monthly_matrix'):
+        messages.error(request, "Anda tidak memiliki izin membuka Matriks Penjualan Bulanan.")
         return redirect('admin:index')
 
-    branches = Branch.objects.filter(is_active=True).order_by('name')
-    selected_slug = request.GET.get('branch', 'ciomas')
-    selected_branch = branches.filter(slug=selected_slug).first()
-    if not selected_branch and branches.exists():
-        selected_branch = branches.first()
+    branches, selected_branch, is_branch_locked = resolve_branch_for_user(
+        request,
+        request.GET.get('branch'),
+    )
+    if not selected_branch:
+        messages.error(request, "Akun Anda belum ditugaskan ke cabang aktif mana pun.")
+        return redirect('admin:index')
 
     today = timezone.localdate()
     try:
@@ -70,7 +77,7 @@ def monthly_matrix_view(request):
         day = item['date__day']
         sales_map.setdefault(pid, {})[day] = item['day_sold'] or 0
 
-    partners = list(Partner.objects.filter(is_active=True).order_by('name'))
+    partners = list(get_branch_partners_queryset(selected_branch))
     rows = []
     grand_totals_by_day = {d: 0 for d in days_range}
     grand_total_pcs = 0
@@ -134,6 +141,7 @@ def monthly_matrix_view(request):
     context = {
         'branches': branches,
         'selected_branch': selected_branch,
+        'is_branch_locked': is_branch_locked,
         'year': year,
         'month': month,
         'month_name': calendar.month_name[month],
@@ -159,10 +167,17 @@ def cashier_closure_view(request):
     """
     Laporan 2: Daily Cashier Closure (Resume Kas Kasir Harian) dengan bulk_update atomik.
     """
+    if not user_has_feature(request.user, 'cashier_closure'):
+        messages.error(request, "Anda tidak memiliki izin membuka Tutup Kasir & Rekonsiliasi.")
+        return redirect('admin:index')
+
     branches, selected_branch, is_branch_locked = resolve_branch_for_user(
         request,
         request.GET.get('branch'),
     )
+    if not selected_branch:
+        messages.error(request, "Akun Anda belum ditugaskan ke cabang aktif mana pun.")
+        return redirect('admin:index')
 
     today = timezone.localdate()
     date_str = request.GET.get('date')
@@ -269,28 +284,31 @@ def cashier_closure_view(request):
 @staff_member_required(login_url='admin:login')
 def branch_comparison_view(request):
     """
-    Laporan 3: Head-to-Head Branch Comparison (Ciomas vs Dramaga).
+    Laporan 3: Head-to-Head Branch Comparison (Dinamis lintas cabang yang diizinkan).
     """
-    if is_branch_admin(request.user):
-        messages.error(request, "Menu ini khusus Owner / Admin Master.")
+    if not user_has_feature(request.user, 'branch_comparison'):
+        messages.error(request, "Anda tidak memiliki izin membuka Komparasi Cabang.")
         return redirect('admin:index')
 
-    return render(request, 'reports/branch_comparison.html')
+    allowed_branches = list(get_allowed_branches(request.user))
+    return render(request, 'reports/branch_comparison.html', {
+        'allowed_branches': allowed_branches,
+    })
 
 
 @require_GET
 def branch_comparison_api(request):
     """
-    Endpoint JSON terproteksi staf untuk data grafik komparasi Ciomas vs Dramaga.
-    Dioptimasi dengan 1 query agregasi database tanpa iterasi baris Python.
+    Endpoint JSON terproteksi staf untuk data grafik komparasi dinamis lintas cabang
+    yang diizinkan untuk akun saat ini.
     """
     denied = _require_staff_json(request)
     if denied:
         return denied
 
-    if is_branch_admin(request.user):
+    if not user_has_feature(request.user, 'branch_comparison'):
         return JsonResponse(
-            {'status': 'error', 'message': 'Akses ditolak. Khusus Admin Master.'},
+            {'status': 'error', 'message': 'Akses ditolak. Anda tidak memiliki izin Komparasi Cabang.'},
             status=403
         )
 
@@ -304,18 +322,11 @@ def branch_comparison_api(request):
     date_list = [start_date + timedelta(days=i) for i in range(days)]
     date_labels = [d.strftime('%d/%m') for d in date_list]
 
-    branches = {
-        b.slug: b.id
-        for b in Branch.objects.filter(slug__in=['ciomas', 'dramaga'])
-    }
-    ciomas_id = branches.get('ciomas')
-    dramaga_id = branches.get('dramaga')
-    branch_ids = [bid for bid in (ciomas_id, dramaga_id) if bid is not None]
+    allowed_branches = list(get_allowed_branches(request.user))
+    branch_ids = [b.id for b in allowed_branches]
 
-    ciomas_omzet = {d: 0 for d in date_list}
-    dramaga_omzet = {d: 0 for d in date_list}
-    ciomas_pcs = {d: 0 for d in date_list}
-    dramaga_pcs = {d: 0 for d in date_list}
+    omzet_map = {b.id: {d: 0 for d in date_list} for b in allowed_branches}
+    pcs_map = {b.id: {d: 0 for d in date_list} for b in allowed_branches}
 
     if branch_ids:
         aggregated = (
@@ -327,30 +338,49 @@ def branch_comparison_api(request):
         )
         for row in aggregated:
             d = row['date']
-            if d not in ciomas_pcs:
+            bid = row['branch_id']
+            if bid not in pcs_map or d not in pcs_map[bid]:
                 continue
             sold = row['total_sold'] or 0
-            omzet = sold * 10000
-            if row['branch_id'] == ciomas_id:
-                ciomas_pcs[d] = sold
-                ciomas_omzet[d] = omzet
-            elif row['branch_id'] == dramaga_id:
-                dramaga_pcs[d] = sold
-                dramaga_omzet[d] = omzet
+            pcs_map[bid][d] = sold
+            omzet_map[bid][d] = sold * 10000
 
-    series_omzet = [
-        {'name': 'Ciomas (Rp)', 'data': [ciomas_omzet[d] for d in date_list]},
-        {'name': 'Dramaga (Rp)', 'data': [dramaga_omzet[d] for d in date_list]},
-    ]
-    series_pcs = [
-        {'name': 'Ciomas (Pcs)', 'data': [ciomas_pcs[d] for d in date_list]},
-        {'name': 'Dramaga (Pcs)', 'data': [dramaga_pcs[d] for d in date_list]},
-    ]
+    series_omzet = []
+    series_pcs = []
+    branches_summary = []
+    legacy_summary = {}
 
-    total_ciomas_omzet = sum(ciomas_omzet.values())
-    total_dramaga_omzet = sum(dramaga_omzet.values())
-    total_ciomas_pcs = sum(ciomas_pcs.values())
-    total_dramaga_pcs = sum(dramaga_pcs.values())
+    for b in allowed_branches:
+        short_name = b.name.replace('Serba 10 Ribu ', '').strip() or b.slug.title()
+        b_omzet = sum(omzet_map[b.id].values())
+        b_pcs = sum(pcs_map[b.id].values())
+        series_omzet.append({
+            'name': f'{short_name} (Rp)',
+            'data': [omzet_map[b.id][d] for d in date_list],
+        })
+        series_pcs.append({
+            'name': f'{short_name} (Pcs)',
+            'data': [pcs_map[b.id][d] for d in date_list],
+        })
+        branches_summary.append({
+            'id': b.id,
+            'slug': b.slug,
+            'name': b.name,
+            'short_name': short_name,
+            'ownership_type': b.ownership_type,
+            'ownership_label': b.get_ownership_type_display(),
+            'total_omzet': b_omzet,
+            'total_pcs': b_pcs,
+        })
+        legacy_summary[b.slug] = {
+            'total_omzet': b_omzet,
+            'total_pcs': b_pcs,
+        }
+
+    winner_entry = max(branches_summary, key=lambda x: x['total_omzet'], default=None)
+    winner_name = winner_entry['short_name'] if winner_entry else '-'
+
+    legacy_summary['winner'] = winner_name
 
     return JsonResponse({
         'status': 'success',
@@ -358,15 +388,6 @@ def branch_comparison_api(request):
         'date_labels': date_labels,
         'series_omzet': series_omzet,
         'series_pcs': series_pcs,
-        'summary': {
-            'ciomas': {
-                'total_omzet': total_ciomas_omzet,
-                'total_pcs': total_ciomas_pcs,
-            },
-            'dramaga': {
-                'total_omzet': total_dramaga_omzet,
-                'total_pcs': total_dramaga_pcs,
-            },
-            'winner': 'Ciomas' if total_ciomas_omzet >= total_dramaga_omzet else 'Dramaga'
-        }
+        'branches_summary': branches_summary,
+        'summary': legacy_summary,
     })

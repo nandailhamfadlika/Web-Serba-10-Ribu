@@ -176,20 +176,22 @@
                 <div class="md:col-span-4">
                     <h2 class="font-display font-bold text-sm text-ink mb-3">Lokasi Gerai Fisik Resmi</h2>
                     <ul class="space-y-2.5 text-xs sm:text-sm text-ink-muted">
+                        {% for b in public_branches %}
                         <li class="flex items-start gap-2">
                             <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
                                 <circle cx="12" cy="11" r="3"/>
                             </svg>
-                            <span><strong class="text-ink">Cabang Ciomas:</strong> Jl. Raya Ciomas No. 320, Pagelaran, Kec. Ciomas</span>
+                            <span>
+                                <strong class="text-ink">{{ b.name }}:</strong> {{ b.address }}
+                                {% if b.ownership_type == 'mitra' %}
+                                <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-900 border border-amber-200">Mitra Jaringan</span>
+                                {% endif %}
+                            </span>
                         </li>
-                        <li class="flex items-start gap-2">
-                            <svg class="w-4 h-4 text-brand-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z"/>
-                                <circle cx="12" cy="11" r="3"/>
-                            </svg>
-                            <span><strong class="text-ink">Cabang Dramaga:</strong> Jl. Raya Dramaga, Komplek Ruko Margajaya (Koridor IPB)</span>
-                        </li>
+                        {% empty %}
+                        <li class="text-ink-muted">Cabang sedang diperbarui.</li>
+                        {% endfor %}
                     </ul>
                 </div>
 

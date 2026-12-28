@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
+from apps.core.access import get_allowed_branch_ids, get_allowed_branches
+from apps.partners.models import Partner
 from .models import Product
 
 @admin.register(Product)
@@ -33,6 +35,22 @@ class ProductAdmin(admin.ModelAdmin):
             'description': 'Centang agar menu aktif dan dapat dipilih kasir saat serah terima drop barang.'
         }),
     )
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request).select_related('branch', 'partner')
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            qs = qs.filter(branch_id__in=allowed_ids)
+        return qs
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            if db_field.name == 'branch':
+                kwargs['queryset'] = get_allowed_branches(request.user)
+            elif db_field.name == 'partner':
+                kwargs['queryset'] = Partner.objects.filter(branches__id__in=allowed_ids, is_active=True).distinct()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def save_model(self, request, obj, form, change):
         # Harga konsinyasi serba Rp10.000 dengan bagi hasil tetap Rp9.000 ke mitra UMKM

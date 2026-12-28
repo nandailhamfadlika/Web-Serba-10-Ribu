@@ -21,6 +21,10 @@ CATEGORY_DISPLAY_SHORT = {
 }
 
 
+def _short_branch_name(branch) -> str:
+    return (branch.name or '').replace('Serba 10 Ribu ', '').strip() or branch.slug.title()
+
+
 def _partner_initials(name: str) -> str:
     parts = [w for w in (name or '').strip().split() if w]
     if not parts:
@@ -33,7 +37,6 @@ def _partner_initials(name: str) -> str:
 def _store_open_state() -> dict:
     now_wib = timezone.localtime()
     minutes = now_wib.hour * 60 + now_wib.minute
-    # Buka 06:00 (360) s.d. 10:00 (600) WIB; persiapan drop subuh 05:00-05:59
     if 360 <= minutes < 600:
         return {
             'state': 'open',
@@ -74,53 +77,58 @@ def _build_branch_summary_map(today):
     }
 
 
+def _branch_meta(branch) -> dict:
+    return {
+        'branch_id': branch.id,
+        'branch_slug': branch.slug,
+        'branch_name': branch.name,
+        'branch_short': _short_branch_name(branch),
+        'branch_ownership': branch.ownership_type,
+        'branch_ownership_label': branch.get_ownership_type_display(),
+        'branch_gmaps_url': branch.gmaps_url,
+    }
+
+
 def _serialize_branch_catalog(selected_branch, today, tomorrow):
+    """Per-branch catalog serializer (kept for /api/branches/<slug>/catalog/)."""
     live_stocks_qs = (
         DailyStock.objects
         .filter(branch=selected_branch, date=today, stock_in__gt=0)
-        .select_related('partner', 'product')
+        .select_related('branch', 'partner', 'product')
         .order_by('-stock_left', 'product__category', 'product__name')
     )
-
     attendances_qs = list(
         DailyAttendance.objects
         .filter(branch=selected_branch, date=tomorrow, status='hadir')
-        .select_related('partner')
+        .select_related('branch', 'partner')
         .order_by('estimated_arrival_time', 'partner__name')
     )
-
     attendance_notes_by_partner = {
         att.partner_id: (att.notes or '').strip()
         for att in attendances_qs
     }
-    partner_ids_tomorrow = list(attendance_notes_by_partner.keys())
-
     tomorrow_products_qs = (
         Product.objects
-        .filter(branch=selected_branch, partner_id__in=partner_ids_tomorrow, is_active=True)
-        .select_related('partner')
+        .filter(branch=selected_branch, partner_id__in=list(attendance_notes_by_partner.keys()), is_active=True)
+        .select_related('branch', 'partner')
         .order_by('category', 'name')
     )
 
     live_items = []
     ready_menu_count = 0
     ready_total_pcs = 0
-
     for st in live_stocks_qs:
         prod = st.product
-        partner_name = st.partner.name
         photo_url = ''
         if prod.photo:
             try:
                 photo_url = prod.photo.url
             except ValueError:
                 photo_url = ''
-
         is_ready = st.stock_left > 0
         if is_ready:
             ready_menu_count += 1
             ready_total_pcs += st.stock_left
-
         live_items.append({
             'stock_id': st.id,
             'product_id': prod.id,
@@ -128,8 +136,8 @@ def _serialize_branch_catalog(selected_branch, today, tomorrow):
             'category': prod.category,
             'category_label': CATEGORY_DISPLAY_SHORT.get(prod.category, prod.get_category_display()),
             'photo_url': photo_url,
-            'partner_name': partner_name,
-            'partner_initials': _partner_initials(partner_name),
+            'partner_name': st.partner.name,
+            'partner_initials': _partner_initials(st.partner.name),
             'price': prod.price_customer or 10000,
             'stock_in': st.stock_in,
             'stock_left': st.stock_left,
@@ -137,28 +145,28 @@ def _serialize_branch_catalog(selected_branch, today, tomorrow):
             'is_ready': is_ready,
             'is_low_stock': 0 < st.stock_left <= 5,
             'updated_time': timezone.localtime(st.updated_at).strftime('%H:%M') if st.updated_at else '',
+            **_branch_meta(st.branch),
         })
 
     tomorrow_menus = []
     for prod in tomorrow_products_qs:
-        partner_name = prod.partner.name
         photo_url = ''
         if prod.photo:
             try:
                 photo_url = prod.photo.url
             except ValueError:
                 photo_url = ''
-
         tomorrow_menus.append({
             'product_id': prod.id,
             'name': prod.name,
             'category': prod.category,
             'category_label': CATEGORY_DISPLAY_SHORT.get(prod.category, prod.get_category_display()),
             'photo_url': photo_url,
-            'partner_name': partner_name,
-            'partner_initials': _partner_initials(partner_name),
+            'partner_name': prod.partner.name,
+            'partner_initials': _partner_initials(prod.partner.name),
             'price': prod.price_customer or 10000,
             'partner_note': attendance_notes_by_partner.get(prod.partner_id, ''),
+            **_branch_meta(prod.branch),
         })
 
     tomorrow_partners = [
@@ -168,6 +176,141 @@ def _serialize_branch_catalog(selected_branch, today, tomorrow):
             'partner_initials': _partner_initials(att.partner.name),
             'notes': (att.notes or '').strip(),
             'arrival_time': att.estimated_arrival_time.strftime('%H:%M') if att.estimated_arrival_time else '05:30',
+            **_branch_meta(att.branch),
+        }
+        for att in attendances_qs
+    ]
+
+    return {
+        'live_items': live_items,
+        'tomorrow_menus': tomorrow_menus,
+        'tomorrow_partners': tomorrow_partners,
+        'stats': {
+            'total_menus': len(live_items),
+            'ready_menus': ready_menu_count,
+            'ready_pcs': ready_total_pcs,
+            'tomorrow_partner_count': len(tomorrow_partners),
+            'tomorrow_menu_count': len(tomorrow_menus),
+        },
+    }
+
+
+def _serialize_unified_catalog(branches, today, tomorrow):
+    """
+    Loads the unified storefront catalog across ALL active branches in 3 single queries
+    so buyers can browse everything on 1 page and filter by branch instantaneously.
+    """
+    branch_ids = [b.id for b in branches]
+    if not branch_ids:
+        return {
+            'live_items': [],
+            'tomorrow_menus': [],
+            'tomorrow_partners': [],
+            'stats': {
+                'total_menus': 0,
+                'ready_menus': 0,
+                'ready_pcs': 0,
+                'tomorrow_partner_count': 0,
+                'tomorrow_menu_count': 0,
+            },
+        }
+
+    live_stocks_qs = (
+        DailyStock.objects
+        .filter(branch_id__in=branch_ids, date=today, stock_in__gt=0)
+        .select_related('branch', 'partner', 'product')
+        .order_by('-stock_left', 'product__category', 'product__name')
+    )
+
+    attendances_qs = list(
+        DailyAttendance.objects
+        .filter(branch_id__in=branch_ids, date=tomorrow, status='hadir')
+        .select_related('branch', 'partner')
+        .order_by('branch__name', 'estimated_arrival_time', 'partner__name')
+    )
+
+    # Map (branch_id, partner_id) -> notes so tomorrow menus only match the right branch
+    att_notes_map = {
+        (att.branch_id, att.partner_id): (att.notes or '').strip()
+        for att in attendances_qs
+    }
+    tomorrow_partner_ids = {att.partner_id for att in attendances_qs}
+
+    tomorrow_products_qs = []
+    if tomorrow_partner_ids:
+        tomorrow_products_qs = list(
+            Product.objects
+            .filter(branch_id__in=branch_ids, partner_id__in=tomorrow_partner_ids, is_active=True)
+            .select_related('branch', 'partner')
+            .order_by('branch__name', 'category', 'name')
+        )
+
+    live_items = []
+    ready_menu_count = 0
+    ready_total_pcs = 0
+    for st in live_stocks_qs:
+        prod = st.product
+        photo_url = ''
+        if prod.photo:
+            try:
+                photo_url = prod.photo.url
+            except ValueError:
+                photo_url = ''
+        is_ready = st.stock_left > 0
+        if is_ready:
+            ready_menu_count += 1
+            ready_total_pcs += st.stock_left
+        live_items.append({
+            'stock_id': st.id,
+            'product_id': prod.id,
+            'name': prod.name,
+            'category': prod.category,
+            'category_label': CATEGORY_DISPLAY_SHORT.get(prod.category, prod.get_category_display()),
+            'photo_url': photo_url,
+            'partner_name': st.partner.name,
+            'partner_initials': _partner_initials(st.partner.name),
+            'price': prod.price_customer or 10000,
+            'stock_in': st.stock_in,
+            'stock_left': st.stock_left,
+            'stock_sold': st.stock_sold,
+            'is_ready': is_ready,
+            'is_low_stock': 0 < st.stock_left <= 5,
+            'updated_time': timezone.localtime(st.updated_at).strftime('%H:%M') if st.updated_at else '',
+            **_branch_meta(st.branch),
+        })
+
+    tomorrow_menus = []
+    for prod in tomorrow_products_qs:
+        key = (prod.branch_id, prod.partner_id)
+        if key not in att_notes_map:
+            continue
+        photo_url = ''
+        if prod.photo:
+            try:
+                photo_url = prod.photo.url
+            except ValueError:
+                photo_url = ''
+        tomorrow_menus.append({
+            'product_id': prod.id,
+            'name': prod.name,
+            'category': prod.category,
+            'category_label': CATEGORY_DISPLAY_SHORT.get(prod.category, prod.get_category_display()),
+            'photo_url': photo_url,
+            'partner_name': prod.partner.name,
+            'partner_initials': _partner_initials(prod.partner.name),
+            'price': prod.price_customer or 10000,
+            'partner_note': att_notes_map[key],
+            **_branch_meta(prod.branch),
+        })
+
+    tomorrow_partners = [
+        {
+            'partner_id': att.partner_id,
+            'partner_name': att.partner.name,
+            'partner_initials': _partner_initials(att.partner.name),
+            'notes': (att.notes or '').strip(),
+            'arrival_time': att.estimated_arrival_time.strftime('%H:%M') if att.estimated_arrival_time else '05:30',
+            **_branch_meta(att.branch),
         }
         for att in attendances_qs
     ]
@@ -188,15 +331,19 @@ def _serialize_branch_catalog(selected_branch, today, tomorrow):
 
 def public_home_view(request):
     """
-    Halaman Utama Publik Web-GIS Serba 10 Ribu Group.
-    Mendukung SSR awal yang cepat sekaligus payload JSON terhidrasi untuk perpindahan cabang instan.
+    Halaman Utama Publik Web-GIS Serba 10 Ribu Group (Terpadu Semua Cabang).
+    Menampilkan seluruh gerai utama & mitra jaringan dalam 1 katalog dengan filter cabang instan.
     """
-    branches = list(Branch.objects.filter(is_active=True).order_by('name'))
-    selected_slug = request.GET.get('branch', 'ciomas')
+    branches = list(Branch.objects.filter(is_active=True).order_by('ownership_type', 'name'))
+    valid_slugs = {b.slug for b in branches}
+    requested_filter = (request.GET.get('branch') or 'all').strip()
+    initial_branch_filter = requested_filter if requested_filter in valid_slugs else 'all'
 
-    selected_branch = next((b for b in branches if b.slug == selected_slug), None)
-    if not selected_branch and branches:
-        selected_branch = branches[0]
+    selected_branch = (
+        next((b for b in branches if b.slug == initial_branch_filter), None)
+        if initial_branch_filter != 'all'
+        else (branches[0] if branches else None)
+    )
 
     today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
@@ -209,7 +356,11 @@ def public_home_view(request):
         branches_json.append({
             'id': b.id,
             'name': b.name,
+            'short_name': _short_branch_name(b),
             'slug': b.slug,
+            'ownership_type': b.ownership_type,
+            'ownership_label': b.get_ownership_type_display(),
+            'owner_name': b.owner_name,
             'address': b.address,
             'lat': float(b.latitude),
             'lng': float(b.longitude),
@@ -221,25 +372,11 @@ def public_home_view(request):
             'ready_pcs': b_stats['ready_pcs'],
         })
 
-    initial_catalog = (
-        _serialize_branch_catalog(selected_branch, today, tomorrow)
-        if selected_branch
-        else {
-            'live_items': [],
-            'tomorrow_menus': [],
-            'tomorrow_partners': [],
-            'stats': {
-                'total_menus': 0,
-                'ready_menus': 0,
-                'ready_pcs': 0,
-                'tomorrow_partner_count': 0,
-                'tomorrow_menu_count': 0,
-            },
-        }
-    )
+    initial_catalog = _serialize_unified_catalog(branches, today, tomorrow)
 
     storefront_payload = {
-        'selected_slug': selected_branch.slug if selected_branch else '',
+        'initial_branch_filter': initial_branch_filter,
+        'selected_slug': initial_branch_filter,
         'today_display': today.strftime('%d %b %Y'),
         'tomorrow_display': tomorrow.strftime('%d %b %Y'),
         'open_state': open_state,
@@ -250,6 +387,7 @@ def public_home_view(request):
     context = {
         'branches': branches,
         'branches_meta': branches_json,
+        'initial_branch_filter': initial_branch_filter,
         'selected_branch': selected_branch,
         'open_state': open_state,
         'initial_catalog': initial_catalog,
@@ -263,9 +401,7 @@ def public_home_view(request):
 
 @require_GET
 def branch_catalog_api(request, slug):
-    """
-    Endpoint JSON ringan untuk perpindahan cabang instan tanpa reload halaman di Web-GIS publik.
-    """
+    """Endpoint JSON ringan per cabang (backward compatibility)."""
     branch = get_object_or_404(Branch, slug=slug, is_active=True)
     today = timezone.localdate()
     tomorrow = today + timedelta(days=1)
@@ -278,6 +414,8 @@ def branch_catalog_api(request, slug):
             'id': branch.id,
             'name': branch.name,
             'slug': branch.slug,
+            'ownership_type': branch.ownership_type,
+            'ownership_label': branch.get_ownership_type_display(),
             'address': branch.address,
             'lat': float(branch.latitude),
             'lng': float(branch.longitude),
@@ -297,9 +435,7 @@ def branch_catalog_api(request, slug):
 
 @api_view(['GET'])
 def nearest_branch_api(request):
-    """
-    API Kalkulasi Jarak Geolocation Pengguna ke Cabang Ciomas vs Dramaga.
-    """
+    """API Kalkulasi Jarak Geolocation Pengguna ke seluruh cabang aktif."""
     lat = request.GET.get('lat')
     lng = request.GET.get('lng')
 
@@ -320,13 +456,14 @@ def nearest_branch_api(request):
 
     branches = Branch.objects.filter(is_active=True)
     branch_distances = []
-
     for b in branches:
         dist = b.distance_to(user_lat, user_lng)
         branch_distances.append({
             'id': b.id,
             'name': b.name,
             'slug': b.slug,
+            'ownership_type': b.ownership_type,
+            'ownership_label': b.get_ownership_type_display(),
             'address': b.address,
             'latitude': float(b.latitude),
             'longitude': float(b.longitude),
@@ -348,9 +485,7 @@ def nearest_branch_api(request):
 
 @api_view(['GET'])
 def branch_list_api(request):
-    """
-    API Daftar Seluruh Cabang Fisik.
-    """
-    branches = Branch.objects.filter(is_active=True).order_by('name')
+    """API Daftar Seluruh Cabang Fisik."""
+    branches = Branch.objects.filter(is_active=True).order_by('ownership_type', 'name')
     serializer = BranchSerializer(branches, many=True)
     return Response(serializer.data)

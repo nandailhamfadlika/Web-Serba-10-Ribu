@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 from apps.branches.models import Branch
-from apps.core.access import get_user_branch_slug
+from apps.core.access import get_allowed_branch_ids, get_allowed_branches
 from .models import Partner, DailyAttendance
 
 @admin.register(Partner)
@@ -16,15 +16,20 @@ class PartnerAdmin(admin.ModelAdmin):
     )
     list_display_links = None
     search_fields = ('name', 'phone_number', 'bank_account_name', 'bank_account_number')
-    list_filter = ('is_active', 'bank_name')
+    list_filter = ('is_active', 'bank_name', 'branches')
     ordering = ('name',)
     list_per_page = 15
     actions = None  # Nonaktifkan checkbox & bulk action bar
+    filter_horizontal = ('branches',)
 
     fieldsets = (
         ('👤 Identitas Mitra UMKM', {
             'fields': ('name', 'phone_number'),
             'description': 'Informasi identitas brand/nama mitra kuliner dan nomor kontak WhatsApp aktif.'
+        }),
+        ('📍 Cakupan Cabang Gerai', {
+            'fields': ('branches',),
+            'description': 'Tentukan cabang mana saja yang disuplai oleh mitra UMKM ini.'
         }),
         ('💳 Informasi Rekening & E-Wallet Bagi Hasil', {
             'fields': ('bank_name', 'bank_account_name', 'bank_account_number'),
@@ -35,6 +40,29 @@ class PartnerAdmin(admin.ModelAdmin):
             'description': 'Centang untuk menandakan mitra aktif dan dapat menyuplai produk konsinyasi ke cabang.'
         }),
     )
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request).prefetch_related('branches')
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            qs = qs.filter(branches__id__in=allowed_ids).distinct()
+        return qs
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        if db_field.name == 'branches':
+            allowed_ids = get_allowed_branch_ids(request.user)
+            if allowed_ids is not None:
+                kwargs['queryset'] = get_allowed_branches(request.user)
+        return super().formfield_for_manytomany(db_field, request, **kwargs)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        obj = form.instance
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None and not obj.branches.filter(id__in=allowed_ids).exists():
+            allowed_qs = get_allowed_branches(request.user)
+            if allowed_qs.exists():
+                obj.branches.add(*allowed_qs)
 
     @admin.display(description='Nama Mitra UMKM', ordering='name')
     def display_partner(self, obj):
@@ -116,13 +144,16 @@ class DailyAttendanceAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         qs = super().get_queryset(request).select_related('branch', 'partner')
-        locked_slug = get_user_branch_slug(request.user)
-        if locked_slug:
-            qs = qs.filter(branch__slug=locked_slug)
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            qs = qs.filter(branch_id__in=allowed_ids)
         return qs
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        locked_slug = get_user_branch_slug(request.user)
-        if locked_slug and db_field.name == 'branch':
-            kwargs['queryset'] = Branch.objects.filter(slug=locked_slug)
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            if db_field.name == 'branch':
+                kwargs['queryset'] = get_allowed_branches(request.user)
+            elif db_field.name == 'partner':
+                kwargs['queryset'] = Partner.objects.filter(branches__id__in=allowed_ids, is_active=True).distinct()
         return super().formfield_for_foreignkey(db_field, request, **kwargs)

@@ -810,6 +810,7 @@
         const btn = document.getElementById('btn-submit-quick-partner');
         const formData = new FormData(quickPartnerForm);
         formData.set('csrfmiddlewaretoken', getCsrfToken());
+        formData.set('branch', branchSlug);
 
         if (btn) {
           btn.disabled = true;

@@ -12,8 +12,31 @@ class Branch(models.Model):
     Physical Branch Hub for Serba 10 Ribu Group (Ciomas & Dramaga).
     Supports PostGIS spatial PointField when GDAL is present, with Decimal fallback coordinates.
     """
+    OWNERSHIP_CHOICES = [
+        ('pusat', 'Gerai Utama'),
+        ('mitra', 'Mitra Jaringan'),
+    ]
+
     name = models.CharField(max_length=120, verbose_name="Nama Cabang")
     slug = models.SlugField(max_length=60, unique=True, verbose_name="Slug Cabang")
+    ownership_type = models.CharField(
+        max_length=20,
+        choices=OWNERSHIP_CHOICES,
+        default='pusat',
+        db_index=True,
+        verbose_name="Jenis Kepemilikan"
+    )
+    owner_name = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="Nama Pengelola / Mitra Cabang"
+    )
+    logo = models.ImageField(
+        upload_to='branch_logos/',
+        blank=True,
+        null=True,
+        verbose_name="Logo Cabang (Opsional)"
+    )
     address = models.TextField(verbose_name="Alamat Lengkap")
     latitude = models.DecimalField(
         max_digits=9, decimal_places=6, verbose_name="Latitude"
@@ -41,6 +64,12 @@ class Branch(models.Model):
         verbose_name = 'Cabang'
         verbose_name_plural = 'Cabang'
         ordering = ['name']
+        indexes = [
+            models.Index(
+                fields=['is_active', 'ownership_type', 'name'],
+                name='idx_branch_active_owner_name',
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -54,8 +83,17 @@ class Branch(models.Model):
     @property
     def logo_url(self) -> str:
         """
-        Returns the brand logo path based on branch slug.
+        Returns uploaded branch logo if present, otherwise falls back to brand logo.
         """
+        if self.logo:
+            try:
+                return self.logo.url
+            except ValueError:
+                pass
         if self.slug and 'dramaga' in self.slug.lower():
             return '/media/Logo/serba10ribudramaga.jpeg'
         return '/media/Logo/Serba10ribuciomas.jpeg'
+
+    @property
+    def ownership_label(self) -> str:
+        return self.get_ownership_type_display()

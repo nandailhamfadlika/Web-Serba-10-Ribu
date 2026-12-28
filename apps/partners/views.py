@@ -7,7 +7,12 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.db import transaction
 from django.utils import timezone
 from apps.branches.models import Branch
-from apps.core.access import get_user_branch_slug, resolve_branch_for_user
+from apps.core.access import (
+    get_allowed_branches,
+    get_branch_partners_queryset,
+    resolve_branch_for_user,
+    user_has_feature,
+)
 from .models import Partner, DailyAttendance
 from .forms import QuickPartnerForm
 
@@ -28,10 +33,17 @@ def attendance_h1_view(request):
     Admin/operator menginput kesiapan antar mitra untuk jadwal besok pagi
     berdasarkan konfirmasi WhatsApp mitra.
     """
+    if not user_has_feature(request.user, 'attendance_h1'):
+        messages.error(request, 'Anda tidak memiliki izin membuka menu Absensi H-1.')
+        return redirect('admin:index')
+
     branches, selected_branch, is_branch_locked = resolve_branch_for_user(
         request,
         request.GET.get('branch'),
     )
+    if not selected_branch:
+        messages.error(request, 'Akun Anda belum ditugaskan ke cabang aktif mana pun.')
+        return redirect('admin:index')
 
     today = timezone.localdate()
 
@@ -53,7 +65,7 @@ def attendance_h1_view(request):
             except (TypeError, ValueError):
                 continue
 
-        partners_by_id = Partner.objects.filter(id__in=valid_pids, is_active=True).in_bulk()
+        partners_by_id = get_branch_partners_queryset(selected_branch).filter(id__in=valid_pids).in_bulk()
         existing_map = {
             att.partner_id: att
             for att in DailyAttendance.objects.filter(
@@ -109,7 +121,7 @@ def attendance_h1_view(request):
         )
         return redirect(f"{request.path}?branch={selected_branch.slug}&date={target_date.isoformat()}")
 
-    partners = list(Partner.objects.filter(is_active=True).order_by('name'))
+    partners = list(get_branch_partners_queryset(selected_branch))
 
     attendances_map = {
         att.partner_id: att
@@ -170,6 +182,9 @@ def api_toggle_attendance(request):
     if denied:
         return denied
 
+    if not user_has_feature(request.user, 'attendance_h1'):
+        return JsonResponse({'status': 'error', 'message': 'Anda tidak memiliki izin Absensi H-1.'}, status=403)
+
     partner_id = request.POST.get('partner_id')
     branch_id = request.POST.get('branch_id')
     date_str = request.POST.get('date')
@@ -186,8 +201,7 @@ def api_toggle_attendance(request):
     except (ValueError, Partner.DoesNotExist, Branch.DoesNotExist):
         return JsonResponse({'status': 'error', 'message': 'Mitra, cabang, atau tanggal tidak valid.'}, status=400)
 
-    locked_slug = get_user_branch_slug(request.user)
-    if locked_slug and branch.slug != locked_slug:
+    if not get_allowed_branches(request.user).filter(id=branch.id).exists():
         return JsonResponse({'status': 'error', 'message': 'Akses cabang ditolak.'}, status=403)
 
     if status in ('belum', 'reset'):
@@ -216,7 +230,7 @@ def api_toggle_attendance(request):
             new_status = 'belum'
         msg = f"Catatan {partner.name} tersimpan"
 
-    total_partners = Partner.objects.filter(is_active=True).count()
+    total_partners = get_branch_partners_queryset(branch).count()
     hadir_count = DailyAttendance.objects.filter(branch=branch, date=att_date, status='hadir').count()
     libur_count = DailyAttendance.objects.filter(branch=branch, date=att_date, status='libur').count()
     belum_absen_count = max(0, total_partners - (hadir_count + libur_count))
@@ -244,9 +258,17 @@ def api_create_partner_quick(request):
     if denied:
         return denied
 
+    if not (user_has_feature(request.user, 'pos_intake') or user_has_feature(request.user, 'manage_partners')):
+        return JsonResponse({'status': 'error', 'message': 'Akses ditolak.'}, status=403)
+
+    requested_slug = (request.POST.get('branch') or '').strip()
+    _, selected_branch, _ = resolve_branch_for_user(request, requested_slug)
+
     form = QuickPartnerForm(request.POST)
     if form.is_valid():
         partner = form.save()
+        if selected_branch:
+            partner.branches.add(selected_branch)
         return JsonResponse({
             'status': 'success',
             'message': f"Mitra [{partner.name}] berhasil didaftarkan.",

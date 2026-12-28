@@ -1317,12 +1317,14 @@
             </div>
 
             <!-- Group 1: Operasional Harian Gerai -->
+            {% if user_perms.pos_intake or user_perms.attendance_h1 or user_perms.cashier_closure %}
             <div>
                 <div class="text-[10px] font-black uppercase tracking-wider text-brand-800 mb-2 px-3 flex items-center justify-between">
                     <span>Operasional Subuh</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>
                 </div>
                 <div class="space-y-1">
+                    {% if user_perms.pos_intake %}
                     <a href="{% url 'inventory:pos_intake' %}" 
                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition-all
                        {% if '/pos/' in request.path %}
@@ -1333,6 +1335,8 @@
                         <span class="text-base">⚡</span>
                         <span>Kasir POS Pagi (In-Take)</span>
                     </a>
+                    {% endif %}
+                    {% if user_perms.attendance_h1 %}
                     <a href="{% url 'partners:attendance_h1' %}" 
                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition-all
                        {% if '/absensi/' in request.path or '/mitra/absensi/' in request.path %}
@@ -1343,6 +1347,8 @@
                         <span class="text-base">📋</span>
                         <span>Absensi Drop Mitra (H-1)</span>
                     </a>
+                    {% endif %}
+                    {% if user_perms.cashier_closure %}
                     <a href="{% url 'finances:cashier_closure' %}" 
                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition-all
                        {% if '/kasir/' in request.path %}
@@ -1353,17 +1359,20 @@
                         <span class="text-base">💵</span>
                         <span>Tutup Kasir & Rekonsiliasi</span>
                     </a>
+                    {% endif %}
                 </div>
             </div>
+            {% endif %}
 
-            <!-- Group 2: Laporan & Analitik (Master Only) -->
-            {% if is_master_admin %}
+            <!-- Group 2: Laporan & Analitik -->
+            {% if user_perms.monthly_matrix or user_perms.branch_comparison %}
             <div>
                 <div class="text-[10px] font-black uppercase tracking-wider text-rose-800 mb-2 px-3 flex items-center justify-between">
                     <span>Laporan & Analitik</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
                 </div>
                 <div class="space-y-1">
+                    {% if user_perms.monthly_matrix %}
                     <a href="{% url 'finances:monthly_matrix' %}" 
                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition-all
                        {% if '/matriks/' in request.path %}
@@ -1374,6 +1383,8 @@
                         <span class="text-base">📊</span>
                         <span>Matriks Penjualan Bulanan</span>
                     </a>
+                    {% endif %}
+                    {% if user_perms.branch_comparison %}
                     <a href="{% url 'finances:branch_comparison' %}" 
                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold transition-all
                        {% if '/komparasi/' in request.path %}
@@ -1382,19 +1393,21 @@
                            text-slate-600 hover:bg-red-50/70 hover:text-brand-800
                        {% endif %}">
                         <span class="text-base">📈</span>
-                        <span>Komparasi Ciomas vs Dramaga</span>
+                        <span>Komparasi Cabang</span>
                     </a>
+                    {% endif %}
                 </div>
             </div>
             {% endif %}
 
-            <!-- Group 3: Master Data Tables (Master) / Arsip Operasional (Branch Admin) -->
+            <!-- Group 3: Master Data / Arsip Operasional -->
+            {% if user_perms.manage_branches or user_perms.manage_partners or user_perms.manage_products or user_perms.daily_stock_records or user_perms.daily_cashflow or user_perms.manage_branch_staff or user_perms.manage_roles %}
             <div>
                 <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2 px-3">
-                    {% if is_master_admin %}Database Master Data{% else %}Arsip Operasional{% endif %}
+                    {% if is_master_admin %}Database Master Data{% else %}Data &amp; Pengaturan{% endif %}
                 </div>
                 <div class="space-y-1">
-                    {% if is_master_admin %}
+                    {% if user_perms.manage_branches %}
                     <a href="/admin/branches/branch/" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
                        {% if '/admin/branches/' in request.path %}
@@ -1404,6 +1417,8 @@
                        {% endif %}">
                         <span>📍</span> Cabang & Titik GIS
                     </a>
+                    {% endif %}
+                    {% if user_perms.manage_partners %}
                     <a href="/admin/partners/partner/" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
                        {% if '/admin/partners/partner/' in request.path %}
@@ -1411,8 +1426,10 @@
                        {% else %}
                            text-slate-600 hover:bg-red-50/50 hover:text-slate-900
                        {% endif %}">
-                        <span>👥</span> Master Mitra UMKM (78)
+                        <span>👥</span> Master Mitra UMKM
                     </a>
+                    {% endif %}
+                    {% if user_perms.manage_products %}
                     <a href="/admin/products/product/" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
                        {% if '/admin/products/' in request.path %}
@@ -1423,6 +1440,7 @@
                         <span>🍱</span> Katalog Menu Makanan
                     </a>
                     {% endif %}
+                    {% if user_perms.daily_stock_records %}
                     <a href="/admin/inventory/dailystock/" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
                        {% if '/admin/inventory/dailystock/' in request.path %}
@@ -1432,7 +1450,8 @@
                        {% endif %}">
                         <span>📸</span> Bukti Foto & Transaksi
                     </a>
-                    {% if is_master_admin %}
+                    {% endif %}
+                    {% if user_perms.daily_cashflow %}
                     <a href="/admin/finances/dailycashflow/" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
                        {% if '/admin/finances/dailycashflow/' in request.path %}
@@ -1442,18 +1461,21 @@
                        {% endif %}">
                         <span>💰</span> Buku Kasflow Harian
                     </a>
-                    <a href="/admin/auth/user/" 
+                    {% endif %}
+                    {% if is_master_admin or user_perms.manage_branch_staff or user_perms.manage_roles %}
+                    <a href="{% url 'core_access:manage_access' %}" 
                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold transition-colors
-                       {% if '/admin/auth/' in request.path %}
+                       {% if '/admin/akses/' in request.path %}
                            bg-brand-50 text-brand-900 border-l-4 border-brand-600 shadow-xs
                        {% else %}
                            text-slate-600 hover:bg-red-50/50 hover:text-slate-900
                        {% endif %}">
-                        <span>👤</span> Pengguna & Hak Akses
+                        <span>👤</span> {% if is_master_admin or user_perms.manage_roles %}Pengguna &amp; Hak Akses{% else %}Kelola Staf Cabang{% endif %}
                     </a>
                     {% endif %}
                 </div>
             </div>
+            {% endif %}
 
         </nav>
 

@@ -28,20 +28,8 @@
 
             <!-- Filter Controls -->
             <form method="GET" class="flex flex-wrap items-center gap-2">
-                <!-- Branch Toggle -->
-                <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
-                    {% for b in branches %}
-                    <a href="?branch={{ b.slug }}&year={{ year }}&month={{ month }}" 
-                       class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all
-                       {% if b.slug == selected_branch.slug %}
-                           bg-brand-600 text-white shadow-sm
-                       {% else %}
-                           text-slate-600 hover:text-slate-900
-                       {% endif %}">
-                        {{ b.name }}
-                    </a>
-                    {% endfor %}
-                </div>
+                <!-- Branch Dropdown (Multi-Branch) / Locked Badge (Single Branch) -->
+                {% include 'admin/partials/branch_selector.html' %}
 
                 <input type="hidden" name="branch" value="{{ selected_branch.slug }}">
 

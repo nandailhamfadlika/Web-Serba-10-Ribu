@@ -24,25 +24,7 @@
 
             <!-- Branch & Date Selector -->
             <form method="GET" class="flex flex-wrap items-center gap-2">
-                {% if branches|length > 1 %}
-                <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
-                    {% for b in branches %}
-                    <a href="?branch={{ b.slug }}&date={{ target_date|date:'Y-m-d' }}" 
-                       class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all
-                       {% if b.slug == selected_branch.slug %}
-                           bg-brand-600 text-white shadow-sm
-                       {% else %}
-                           text-slate-600 hover:text-slate-900
-                       {% endif %}">
-                        {{ b.name }}
-                    </a>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-red-50 text-brand-900 border border-red-200 min-h-[36px]">
-                    {{ selected_branch.name }}
-                </span>
-                {% endif %}
+                {% include 'admin/partials/branch_selector.html' %}
 
                 <input type="hidden" name="branch" value="{{ selected_branch.slug }}">
                 <div class="flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">

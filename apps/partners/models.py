@@ -10,6 +10,12 @@ class Partner(models.Model):
     bank_name = models.CharField(max_length=50, blank=True, verbose_name="Nama Bank / E-Wallet")
     bank_account_name = models.CharField(max_length=150, blank=True, verbose_name="Nama Pemilik Rekening")
     bank_account_number = models.CharField(max_length=60, blank=True, verbose_name="Nomor Rekening")
+    branches = models.ManyToManyField(
+        'branches.Branch',
+        blank=True,
+        related_name='partners',
+        verbose_name="Cabang Gerai"
+    )
     is_active = models.BooleanField(default=True, verbose_name="Mitra Aktif")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

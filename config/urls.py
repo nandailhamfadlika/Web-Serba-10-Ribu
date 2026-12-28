@@ -14,6 +14,7 @@ from apps.finances import views as finances_views
 
 urlpatterns = [
     # 1. Primary Operational Workspace Routes under /admin/
+    path('admin/akses/', include('apps.core.urls', namespace='core_access')),
     path('admin/pos/', include('apps.inventory.urls', namespace='inventory')),
     path('admin/mitra/', include('apps.partners.urls', namespace='partners')),
     path('admin/laporan/', include('apps.finances.urls', namespace='finances')),

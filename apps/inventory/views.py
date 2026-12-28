@@ -11,9 +11,11 @@ from .models import DailyStock
 from .forms import DailyStockIntakeForm
 from .services import purge_h7_proof_batch
 from apps.core.access import (
-    get_user_branch_slug,
-    is_branch_admin,
+    get_allowed_branches,
+    get_branch_partners_queryset,
+    is_branch_restricted,
     resolve_branch_for_user,
+    user_has_feature,
 )
 from apps.partners.forms import QuickPartnerForm
 from apps.partners.models import DailyAttendance, Partner
@@ -95,7 +97,7 @@ def _build_pos_payload(selected_branch, today, is_branch_locked):
             'updated_ts': ds.updated_at.isoformat() if ds else '',
         })
 
-    partners_qs = Partner.objects.filter(is_active=True).order_by('name')
+    partners_qs = get_branch_partners_queryset(selected_branch)
     partners = [
         {
             'id': pr.id,
@@ -135,10 +137,21 @@ def pos_intake_view(request):
     Mendukung filter & search samping, input cepat via slide-over drawer (AJAX/POST),
     upload bukti foto fisik H+7, serta modal tambah mitra & menu baru on-the-fly.
     """
+    if not user_has_feature(request.user, 'pos_intake'):
+        if _is_ajax_request(request):
+            return JsonResponse({'status': 'error', 'message': 'Anda tidak memiliki izin akses POS Pagi.'}, status=403)
+        messages.error(request, 'Anda tidak memiliki izin membuka menu Kasir POS Pagi.')
+        return redirect('admin:index')
+
     branches, selected_branch, is_branch_locked = resolve_branch_for_user(
         request,
         request.GET.get('branch'),
     )
+    if not selected_branch:
+        if _is_ajax_request(request):
+            return JsonResponse({'status': 'error', 'message': 'Akun Anda belum ditugaskan ke cabang aktif.'}, status=403)
+        messages.error(request, 'Akun Anda belum ditugaskan ke cabang aktif mana pun.')
+        return redirect('admin:index')
     today = timezone.localdate()
 
     if request.method == 'POST':
@@ -278,10 +291,12 @@ def api_partner_products(request, partner_id):
     requested_slug = request.GET.get('branch')
     products_qs = Product.objects.filter(partner_id=partner_id, is_active=True)
 
-    if is_branch_admin(request.user):
-        _, selected_branch, _ = resolve_branch_for_user(request, requested_slug)
-        if selected_branch:
-            products_qs = products_qs.filter(branch=selected_branch)
+    if is_branch_restricted(request.user):
+        allowed = get_allowed_branches(request.user)
+        if requested_slug:
+            products_qs = products_qs.filter(branch__in=allowed.filter(slug=requested_slug))
+        else:
+            products_qs = products_qs.filter(branch__in=allowed)
     elif requested_slug:
         products_qs = products_qs.filter(branch__slug=requested_slug)
 
@@ -307,9 +322,15 @@ def api_quick_create_product(request):
     if denied:
         return denied
 
+    if not user_has_feature(request.user, 'pos_intake'):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Akses ditolak. Anda tidak memiliki izin POS Pagi.'},
+            status=403
+        )
+
     requested_slug = (request.POST.get('branch') or '').strip()
-    locked_slug = get_user_branch_slug(request.user)
-    if locked_slug and requested_slug and requested_slug != locked_slug:
+    allowed_branches = get_allowed_branches(request.user)
+    if requested_slug and not allowed_branches.filter(slug=requested_slug).exists():
         return JsonResponse(
             {'status': 'error', 'message': 'Akses ditolak. Tidak dapat menambah menu ke cabang lain.'},
             status=403
@@ -351,6 +372,7 @@ def api_quick_create_product(request):
             'is_active': True,
         }
     )
+    partner.branches.add(selected_branch)
 
     today = timezone.localdate()
     if initial_stock_in > 0:

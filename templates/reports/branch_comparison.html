@@ -1,272 +1,181 @@
 {% extends 'admin/admin_base.html' %}
 
-{% block title %}Komparasi Head-to-Head: Ciomas vs Dramaga | Serba 10 Ribu Group{% endblock %}
+{% block title %}Komparasi Performa Cabang | Serba 10 Ribu Group{% endblock %}
 
 {% block extra_head %}
-<!-- ApexCharts CDN -->
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 {% endblock %}
 
 {% block content %}
-<!-- Top Header & Timeframe Filter -->
 <section class="bg-white border-b border-slate-200 py-5 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            
             <div>
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-brand-50 text-brand-900 border border-brand-200">
-                        HEAD-TO-HEAD ANALYTICS
-                    </span>
-                    <span class="text-xs text-slate-500 font-semibold">
-                        Performa Lintas Gerai Fisik Bogor
-                    </span>
-                </div>
-                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
-                    Komparasi: Cabang Ciomas vs Cabang Dramaga
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight m-0">
+                    Komparasi Performa Cabang
                 </h1>
+                <p class="text-xs text-slate-500 font-medium mt-1">
+                    Perbandingan omzet dan volume penjualan seluruh cabang yang berada dalam akses akun Anda.
+                </p>
             </div>
 
-            <!-- Time Range Filters: 1W, 2W, 3W, 1M, 1Y -->
             <div class="inline-flex p-1 bg-slate-100 rounded-2xl border border-slate-200 overflow-x-auto max-w-full">
-                <button type="button" data-range="1W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all bg-brand-600 text-white shadow-sm flex-shrink-0">
-                    1 Minggu (1W)
-                </button>
-                <button type="button" data-range="2W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex-shrink-0">
-                    2 Minggu (2W)
-                </button>
-                <button type="button" data-range="3W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex-shrink-0">
-                    3 Minggu (3W)
-                </button>
-                <button type="button" data-range="1M" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex-shrink-0">
-                    1 Bulan (1M)
-                </button>
-                <button type="button" data-range="1Y" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-900 flex-shrink-0">
-                    1 Tahun (1Y)
-                </button>
-            </div>
-
-        </div>
-
-        <!-- Head-to-Head Comparison KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5 pt-4 border-t border-slate-100">
-            <!-- Ciomas Card -->
-            <div class="bg-gradient-to-br from-red-50 to-rose-50/40 border border-red-200 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-black text-brand-800 uppercase">📍 Cabang Ciomas</span>
-                    <span class="w-3 h-3 rounded-full bg-brand-600"></span>
-                </div>
-                <div class="text-2xl font-black text-slate-900" id="kpi-ciomas-omzet">
-                    Rp 0
-                </div>
-                <div class="text-xs text-slate-600 mt-1" id="kpi-ciomas-pcs">
-                    Volume: 0 pcs
-                </div>
-            </div>
-
-            <!-- Dramaga Card -->
-            <div class="bg-gradient-to-br from-blue-50 to-indigo-50/40 border border-blue-200 rounded-2xl p-4">
-                <div class="flex items-center justify-between mb-1">
-                    <span class="text-xs font-black text-blue-800 uppercase">📍 Cabang Dramaga</span>
-                    <span class="w-3 h-3 rounded-full bg-blue-500"></span>
-                </div>
-                <div class="text-2xl font-black text-slate-900" id="kpi-dramaga-omzet">
-                    Rp 0
-                </div>
-                <div class="text-xs text-slate-600 mt-1" id="kpi-dramaga-pcs">
-                    Volume: 0 pcs
-                </div>
-            </div>
-
-            <!-- Winner / Performance Crown Card (Red-White Light Theme) -->
-            <div class="bg-gradient-to-br from-red-100 via-red-50 to-rose-100/60 border border-red-200 text-brand-950 rounded-2xl p-4 flex flex-col justify-between shadow-xs">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-black text-brand-800 uppercase">🏆 Top Performer</span>
-                    <span class="text-lg">👑</span>
-                </div>
-                <div>
-                    <div class="text-xl font-black text-brand-950" id="kpi-winner-name">
-                        Memuat data...
-                    </div>
-                    <div class="text-[11px] text-brand-800 font-semibold mt-0.5" id="kpi-winner-detail">
-                        Berdasarkan total volume penjualan
-                    </div>
-                </div>
+                <button type="button" data-range="1W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors bg-brand-600 text-white shadow-sm flex-shrink-0">1 Minggu (1W)</button>
+                <button type="button" data-range="2W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:text-slate-900 flex-shrink-0">2 Minggu (2W)</button>
+                <button type="button" data-range="3W" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:text-slate-900 flex-shrink-0">3 Minggu (3W)</button>
+                <button type="button" data-range="1M" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:text-slate-900 flex-shrink-0">1 Bulan (1M)</button>
+                <button type="button" data-range="1Y" class="range-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:text-slate-900 flex-shrink-0">1 Tahun (1Y)</button>
             </div>
         </div>
 
+        <div id="comparison-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5 pt-4 border-t border-slate-100"></div>
     </div>
 </section>
 
-<!-- Interactive Charts Grid -->
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-    
-    <!-- 1. Omzet Comparison Area Chart -->
     <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 border border-slate-200">
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
             <div>
-                <h2 class="text-base sm:text-lg font-black text-slate-900">
-                    Perbandingan Tren Omzet Harian (Rp)
-                </h2>
-                <p class="text-xs text-slate-500">
-                    Merah: Cabang Ciomas | Biru: Cabang Dramaga
-                </p>
+                <h2 class="text-base sm:text-lg font-black text-slate-900">Perbandingan Tren Omzet Harian (Rp)</h2>
+                <p id="chart-omzet-subtitle" class="text-xs text-slate-500">Memuat daftar cabang...</p>
             </div>
-            <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">
-                Satuan: Rupiah (Rp)
-            </span>
+            <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">Satuan: Rupiah (Rp)</span>
         </div>
         <div id="chart-omzet" class="w-full h-80"></div>
     </div>
 
-    <!-- 2. Volume Sold Bar Chart -->
     <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 border border-slate-200">
         <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
             <div>
-                <h2 class="text-base sm:text-lg font-black text-slate-900">
-                    📊 Perbandingan Volume Penjualan Barang (Pcs)
-                </h2>
-                <p class="text-xs text-slate-500">
-                    Perbandingan kuantitas menu laku terjual per hari
-                </p>
+                <h2 class="text-base sm:text-lg font-black text-slate-900">Perbandingan Volume Penjualan Barang (Pcs)</h2>
+                <p class="text-xs text-slate-500">Perbandingan kuantitas menu laku terjual per hari</p>
             </div>
-            <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">
-                Satuan: Pcs
-            </span>
+            <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-lg">Satuan: Pcs</span>
         </div>
         <div id="chart-volume" class="w-full h-80"></div>
     </div>
-
 </section>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const PALETTE = ['#e52329', '#2563eb', '#15803d', '#b45309', '#0891b2', '#be123c', '#0f766e'];
     let omzetChart = null;
     let volumeChart = null;
 
+    function escapeHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     function formatRupiah(num) {
-        return 'Rp ' + Number(num).toLocaleString('id-ID');
+        return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function renderKpis(branchesSummary, winnerName) {
+        const grid = document.getElementById('comparison-kpi-grid');
+        if (!grid) return;
+        const cards = (branchesSummary || []).map(function (b, idx) {
+            const color = PALETTE[idx % PALETTE.length];
+            const tag = b.ownership_type === 'mitra' ? 'Mitra Jaringan' : 'Gerai Utama';
+            return (
+                '<div class="bg-slate-50/70 border border-slate-200 rounded-2xl p-4">' +
+                '<div class="flex items-center justify-between gap-2 mb-1">' +
+                '<span class="text-xs font-black text-slate-800 truncate">' + escapeHtml(b.name) + '</span>' +
+                '<span class="inline-flex items-center gap-1.5 shrink-0">' +
+                '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">' + tag + '</span>' +
+                '<span class="w-2.5 h-2.5 rounded-full" style="background:' + color + '"></span>' +
+                '</span></div>' +
+                '<div class="text-2xl font-black text-slate-900 tabular-nums">' + formatRupiah(b.total_omzet) + '</div>' +
+                '<div class="text-xs text-slate-600 mt-1 tabular-nums">Volume: ' + Number(b.total_pcs || 0).toLocaleString('id-ID') + ' pcs</div>' +
+                '</div>'
+            );
+        }).join('');
+
+        const winnerCard =
+            '<div class="bg-red-50/70 border border-red-200 text-brand-950 rounded-2xl p-4 flex flex-col justify-between">' +
+            '<div class="text-xs font-black text-brand-800">Top Performer</div>' +
+            '<div class="mt-1">' +
+            '<div class="text-xl font-black text-brand-950">' + escapeHtml(winnerName && winnerName !== '-' ? 'Cabang ' + winnerName : 'Belum ada data') + '</div>' +
+            '<div class="text-[11px] text-brand-800 font-semibold mt-0.5">Berdasarkan total omzet periode terpilih</div>' +
+            '</div></div>';
+
+        grid.innerHTML = cards + winnerCard;
     }
 
     function loadComparisonData(range) {
-        const winnerEl = document.getElementById('kpi-winner-name');
-        if (winnerEl) winnerEl.textContent = 'Memuat data...';
-
         fetch(`{% url 'finances:branch_comparison_api' %}?range=${range}`)
-            .then(res => {
+            .then(function (res) {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return res.json();
             })
-            .then(data => {
+            .then(function (data) {
                 if (data.status !== 'success') return;
+                const list = data.branches_summary || [];
+                renderKpis(list, data.summary ? data.summary.winner : '-');
 
-                // Update KPI Cards
-                document.getElementById('kpi-ciomas-omzet').textContent = formatRupiah(data.summary.ciomas.total_omzet);
-                document.getElementById('kpi-ciomas-pcs').textContent = `Volume: ${data.summary.ciomas.total_pcs.toLocaleString('id-ID')} pcs`;
-                
-                document.getElementById('kpi-dramaga-omzet').textContent = formatRupiah(data.summary.dramaga.total_omzet);
-                document.getElementById('kpi-dramaga-pcs').textContent = `Volume: ${data.summary.dramaga.total_pcs.toLocaleString('id-ID')} pcs`;
+                const sub = document.getElementById('chart-omzet-subtitle');
+                if (sub) {
+                    sub.textContent = list.length
+                        ? list.map(function (b) { return b.short_name; }).join(' | ')
+                        : 'Tidak ada cabang';
+                }
 
-                document.getElementById('kpi-winner-name').textContent = `Cabang ${data.summary.winner}`;
+                const chartColors = list.map(function (_, idx) { return PALETTE[idx % PALETTE.length]; });
 
-                // 1. Chart Omzet (Area Chart)
                 const omzetOptions = {
                     series: data.series_omzet,
-                    chart: {
-                        type: 'area',
-                        height: 320,
-                        toolbar: { show: false },
-                        fontFamily: 'inherit'
-                    },
-                    colors: ['#e52329', '#2563eb'], // Brand Red vs Blue
+                    chart: { type: 'area', height: 320, toolbar: { show: false }, fontFamily: 'inherit' },
+                    colors: chartColors.length ? chartColors : PALETTE,
                     stroke: { curve: 'smooth', width: 2.5 },
-                    fill: {
-                        type: 'gradient',
-                        gradient: { opacityFrom: 0.45, opacityTo: 0.05 }
-                    },
-                    xaxis: {
-                        categories: data.date_labels,
-                        labels: { style: { fontSize: '11px' } }
-                    },
-                    yaxis: {
-                        labels: {
-                            formatter: val => 'Rp ' + (val / 1000) + 'k'
-                        }
-                    },
-                    tooltip: {
-                        y: { formatter: val => formatRupiah(val) }
-                    }
+                    fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.04 } },
+                    xaxis: { categories: data.date_labels, labels: { style: { fontSize: '11px' } } },
+                    yaxis: { labels: { formatter: function (val) { return 'Rp ' + (val / 1000) + 'k'; } } },
+                    tooltip: { y: { formatter: function (val) { return formatRupiah(val); } } }
                 };
 
                 if (omzetChart) {
                     omzetChart.updateOptions(omzetOptions);
                 } else {
-                    omzetChart = new ApexCharts(document.querySelector("#chart-omzet"), omzetOptions);
+                    omzetChart = new ApexCharts(document.querySelector('#chart-omzet'), omzetOptions);
                     omzetChart.render();
                 }
 
-                // 2. Chart Volume (Column/Bar Chart)
                 const volumeOptions = {
                     series: data.series_pcs,
-                    chart: {
-                        type: 'bar',
-                        height: 320,
-                        toolbar: { show: false },
-                        fontFamily: 'inherit'
-                    },
-                    colors: ['#e52329', '#2563eb'],
-                    plotOptions: {
-                        bar: {
-                            horizontal: false,
-                            columnWidth: '55%',
-                            borderRadius: 4
-                        }
-                    },
+                    chart: { type: 'bar', height: 320, toolbar: { show: false }, fontFamily: 'inherit' },
+                    colors: chartColors.length ? chartColors : PALETTE,
+                    plotOptions: { bar: { horizontal: false, columnWidth: '55%', borderRadius: 4 } },
                     dataLabels: { enabled: false },
                     stroke: { show: true, width: 2, colors: ['transparent'] },
-                    xaxis: {
-                        categories: data.date_labels,
-                        labels: { style: { fontSize: '11px' } }
-                    },
-                    yaxis: {
-                        labels: { formatter: val => val + ' pcs' }
-                    },
-                    tooltip: {
-                        y: { formatter: val => val + ' pcs terjual' }
-                    }
+                    xaxis: { categories: data.date_labels, labels: { style: { fontSize: '11px' } } },
+                    yaxis: { labels: { formatter: function (val) { return val + ' pcs'; } } },
+                    tooltip: { y: { formatter: function (val) { return val + ' pcs terjual'; } } }
                 };
 
                 if (volumeChart) {
                     volumeChart.updateOptions(volumeOptions);
                 } else {
-                    volumeChart = new ApexCharts(document.querySelector("#chart-volume"), volumeOptions);
+                    volumeChart = new ApexCharts(document.querySelector('#chart-volume'), volumeOptions);
                     volumeChart.render();
                 }
             })
-            .catch(err => {
+            .catch(function (err) {
                 console.error('Error fetching comparison data:', err);
-                const winnerEl = document.getElementById('kpi-winner-name');
-                if (winnerEl) winnerEl.textContent = 'Gagal memuat data';
             });
     }
 
-    // Initial load: 1W (1 Minggu)
     loadComparisonData('1W');
 
-    // Button Range Click Handlers
-    document.querySelectorAll('.range-btn').forEach(btn => {
+    document.querySelectorAll('.range-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            document.querySelectorAll('.range-btn').forEach(b => {
+            document.querySelectorAll('.range-btn').forEach(function (b) {
                 b.classList.remove('bg-brand-600', 'text-white', 'shadow-sm');
                 b.classList.add('text-slate-600');
             });
             this.classList.remove('text-slate-600');
             this.classList.add('bg-brand-600', 'text-white', 'shadow-sm');
-
-            const range = this.dataset.range;
-            loadComparisonData(range);
+            loadComparisonData(this.dataset.range);
         });
     });
 });

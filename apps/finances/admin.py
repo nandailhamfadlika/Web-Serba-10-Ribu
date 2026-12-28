@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
+from apps.core.access import get_allowed_branch_ids, get_allowed_branches
 from .models import DailyCashflow
 from apps.inventory.admin import SmartDateRangeFilter
 
@@ -24,7 +25,17 @@ class DailyCashflowAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         # Optimasi query ORM select_related untuk mencegah N+1
-        return super().get_queryset(request).select_related('branch')
+        qs = super().get_queryset(request).select_related('branch')
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None:
+            qs = qs.filter(branch_id__in=allowed_ids)
+        return qs
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        allowed_ids = get_allowed_branch_ids(request.user)
+        if allowed_ids is not None and db_field.name == 'branch':
+            kwargs['queryset'] = get_allowed_branches(request.user)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description='Tanggal & Cabang', ordering='date')
     def display_date_branch(self, obj):

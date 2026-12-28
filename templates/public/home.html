@@ -37,7 +37,7 @@
                                     <span>Harga Seragam Rp10.000 / porsi</span>
                                 </div>
                                 <p id="hero-active-branch-label" class="text-xs font-bold text-ink-muted truncate">
-                                    Gerai Aktif: {% if selected_branch %}{{ selected_branch.name }}{% else %}Cabang Ciomas{% endif %}
+                                    Menampilkan: {% if initial_branch_filter == 'all' %}Semua Cabang ({{ branches_meta|length }} Gerai){% elif selected_branch %}{{ selected_branch.name }}{% else %}Semua Cabang{% endif %}
                                 </p>
                             </div>
                         </div>
@@ -50,22 +50,30 @@
                             Pilih gerai fisik terdekat untuk memantau porsi makanan yang masih tersedia pagi ini, cek jadwal menu kiriman besok subuh, dan catat daftar incaran sebelum berangkat ke lokasi.
                         </p>
 
-                        <!-- Zero-Reload Branch Switcher Cards -->
+                        <!-- Unified Branch Filter Cards -->
                         <div class="mt-5">
-                            <div class="flex items-center justify-between mb-2">
-                                <span id="branch-switcher-label" class="text-xs font-extrabold text-ink">Pilih Cabang Gerai</span>
-                                <span id="branch-hours-inline" class="text-[11px] font-semibold text-ink-muted tabular-nums">
-                                    Jam buka: {% if selected_branch %}{{ selected_branch.opening_hours }}{% else %}06:00 - 10:00 WIB{% endif %}
-                                </span>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span id="branch-switcher-label" class="text-xs font-extrabold text-ink">Filter Lokasi Gerai</span>
+                                <button type="button"
+                                        id="branch-filter-all-btn"
+                                        data-branch-slug="all"
+                                        class="btn-tactile text-[11px] font-extrabold px-2.5 py-1 rounded-lg border
+                                        {% if initial_branch_filter == 'all' %}
+                                            bg-brand-600 text-white border-brand-600
+                                        {% else %}
+                                            bg-paper-subtle text-ink border-paper-border hover:border-brand-600
+                                        {% endif %}">
+                                    Semua Cabang ({{ branches_meta|length }})
+                                </button>
                             </div>
 
-                            <div role="tablist" aria-labelledby="branch-switcher-label" class="space-y-2.5">
+                            <div role="tablist" aria-labelledby="branch-switcher-label" class="space-y-2.5 max-h-[270px] overflow-y-auto pr-0.5">
                                 {% for b in branches_meta %}
                                 <button type="button"
                                         role="tab"
                                         id="branch-tab-{{ b.slug }}"
                                         data-branch-slug="{{ b.slug }}"
-                                        aria-selected="{% if selected_branch and b.slug == selected_branch.slug %}true{% else %}false{% endif %}"
+                                        aria-selected="{% if initial_branch_filter == b.slug %}true{% else %}false{% endif %}"
                                         class="branch-selector-card w-full p-3 text-left flex items-center justify-between gap-3 min-h-[64px]">
                                     <div class="flex items-center gap-3 min-w-0">
                                         <div class="w-10 h-10 rounded-xl bg-white border border-paper-border p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
@@ -76,10 +84,15 @@
                                                  class="w-full h-full object-contain">
                                         </div>
                                         <div class="min-w-0">
-                                            <div class="font-display font-bold text-sm text-ink flex items-center gap-1.5">
+                                            <div class="font-display font-bold text-sm text-ink flex items-center gap-1.5 flex-wrap">
                                                 <span class="truncate">{{ b.name }}</span>
+                                                {% if b.ownership_type == 'mitra' %}
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-900 border border-amber-200 shrink-0">Mitra Jaringan</span>
+                                                {% else %}
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-paper-subtle text-ink-muted border border-paper-border shrink-0">Gerai Utama</span>
+                                                {% endif %}
                                                 <span data-active-pill="{{ b.slug }}"
-                                                      class="{% if not selected_branch or b.slug != selected_branch.slug %}hidden {% endif %}inline-block w-2 h-2 rounded-full bg-brand-600 shrink-0"
+                                                      class="{% if initial_branch_filter != b.slug %}hidden {% endif %}inline-block w-2 h-2 rounded-full bg-brand-600 shrink-0"
                                                       aria-hidden="true"></span>
                                             </div>
                                             <p class="text-[11px] text-ink-muted line-clamp-1 mt-0.5">
@@ -275,24 +288,39 @@
                     </button>
                 </div>
 
-                <!-- Right Controls: Ready-Only Toggle & Sort Select -->
-                <div id="today-only-controls" class="flex flex-wrap items-center gap-2.5">
-                    <label for="filter-ready-only"
-                           class="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl bg-paper border border-paper-border text-xs font-bold text-ink select-none">
-                        <input type="checkbox"
-                               id="filter-ready-only"
-                               class="w-4 h-4 rounded accent-[#E52329]">
-                        <span>Hanya yang Ready</span>
-                    </label>
-
+                <!-- Right Controls: Branch Filter Dropdown, Ready-Only Toggle & Sort Select -->
+                <div class="flex flex-wrap items-center gap-2.5">
                     <div class="flex items-center gap-2">
-                        <label for="catalog-sort-select" class="text-xs font-bold text-ink-muted hidden sm:inline">Urutkan:</label>
-                        <select id="catalog-sort-select"
+                        <label for="catalog-branch-filter" class="sr-only">Filter berdasarkan cabang gerai</label>
+                        <select id="catalog-branch-filter"
                                 class="min-h-[44px] px-3 py-2 rounded-xl bg-paper border border-paper-border text-xs font-bold text-ink">
-                            <option value="stock_desc">Stok Terbanyak</option>
-                            <option value="name_asc">Nama Menu (A - Z)</option>
-                            <option value="partner_asc">Nama Mitra (A - Z)</option>
+                            <option value="all" {% if initial_branch_filter == 'all' %}selected{% endif %}>Semua Cabang ({{ branches_meta|length }})</option>
+                            {% for b in branches_meta %}
+                            <option value="{{ b.slug }}" {% if initial_branch_filter == b.slug %}selected{% endif %}>
+                                {{ b.name }}{% if b.ownership_type == 'mitra' %} (Mitra){% endif %} ({{ b.ready_menus }})
+                            </option>
+                            {% endfor %}
                         </select>
+                    </div>
+
+                    <div id="today-only-controls" class="flex flex-wrap items-center gap-2.5">
+                        <label for="filter-ready-only"
+                               class="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl bg-paper border border-paper-border text-xs font-bold text-ink select-none">
+                            <input type="checkbox"
+                                   id="filter-ready-only"
+                                   class="w-4 h-4 rounded accent-[#E52329]">
+                            <span>Hanya yang Ready</span>
+                        </label>
+
+                        <div class="flex items-center gap-2">
+                            <label for="catalog-sort-select" class="text-xs font-bold text-ink-muted hidden sm:inline">Urutkan:</label>
+                            <select id="catalog-sort-select"
+                                    class="min-h-[44px] px-3 py-2 rounded-xl bg-paper border border-paper-border text-xs font-bold text-ink">
+                                <option value="stock_desc">Stok Terbanyak</option>
+                                <option value="name_asc">Nama Menu (A - Z)</option>
+                                <option value="partner_asc">Nama Mitra (A - Z)</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -698,5 +726,5 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/store-locator.js' %}?v=2.0" defer></script>
+<script src="{% static 'js/store-locator.js' %}?v=3.0" defer></script>
 {% endblock %}

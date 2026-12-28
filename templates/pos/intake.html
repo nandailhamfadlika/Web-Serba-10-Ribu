@@ -269,31 +269,9 @@
         </p>
       </div>
 
-      <!-- Branch Switcher (Master) or Locked Branch Pill (Branch Admin) -->
+      <!-- Branch Switcher Dropdown (Multi-Branch) or Locked Branch Pill (Single Branch) -->
       <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
-        {% if branches|length > 1 %}
-        <div class="inline-flex p-1 bg-[#F3EFEA] rounded-xl border border-[#E6E0D6]" role="navigation" aria-label="Pilih cabang gerai">
-          {% for b in branches %}
-          <a href="?branch={{ b.slug }}"
-             class="pos-tactile px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold whitespace-nowrap flex items-center
-             {% if b.slug == selected_branch.slug %}
-               bg-[#E52329] text-white
-             {% else %}
-               text-[#5C554E] hover:text-[#181512]
-             {% endif %}">
-            {{ b.name }}
-          </a>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-xs font-bold">
-          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-            <circle cx="12" cy="10" r="3"/>
-          </svg>
-          <span>{{ selected_branch.name }}</span>
-        </div>
-        {% endif %}
+        {% include 'admin/partials/branch_selector.html' %}
       </div>
     </div>
 

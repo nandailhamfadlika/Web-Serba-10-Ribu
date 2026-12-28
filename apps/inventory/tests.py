@@ -357,13 +357,14 @@ class PosGridRbacAndAuthTests(TestCase):
             status='hadir',
         )
 
-        # Master sees both branches
+        # Master sees both branches via dropdown switcher
         self.client.login(username='adminmaster', password='serba10ribu123')
         res_master = self.client.get('/admin/pos/intake/?branch=ciomas')
         self.assertEqual(res_master.status_code, 200)
         self.assertContains(res_master, 'pos-initial-data')
-        self.assertContains(res_master, '?branch=ciomas')
-        self.assertContains(res_master, '?branch=dramaga')
+        self.assertContains(res_master, 'id="header-branch-select"')
+        self.assertContains(res_master, 'value="ciomas"')
+        self.assertContains(res_master, 'value="dramaga"')
         m = re.search(
             r'<script id="pos-initial-data" type="application/json">(.*?)</script>',
             res_master.content.decode('utf-8'),
@@ -525,4 +526,245 @@ class PosGridRbacAndAuthTests(TestCase):
             },
         )
         self.assertEqual(att_deny.status_code, 403)
+
+
+class MultiBranchRoleAndUnifiedStorefrontTests(TestCase):
+    def setUp(self):
+        from django.core.management import call_command
+
+        self.ciomas = Branch.objects.create(
+            name='Serba 10 Ribu Ciomas',
+            slug='ciomas',
+            ownership_type='pusat',
+            address='Jl. Raya Ciomas No. 320, Bogor',
+            latitude='-6.602780',
+            longitude='106.764420',
+            gmaps_url='https://maps.app.goo.gl/2FwwUpYJcVNjBRNd8',
+            opening_hours='06:00 - 10:00 WIB',
+        )
+        self.dramaga = Branch.objects.create(
+            name='Serba 10 Ribu Dramaga',
+            slug='dramaga',
+            ownership_type='pusat',
+            address='Jl. Raya Dramaga, Ruko Margajaya, Bogor',
+            latitude='-6.574670',
+            longitude='106.745670',
+            gmaps_url='https://maps.app.goo.gl/U9r7WdR4peRTAcyD7',
+            opening_hours='06:00 - 10:00 WIB',
+        )
+        self.yasmin = Branch.objects.create(
+            name='Serba 10 Ribu Yasmin',
+            slug='yasmin',
+            ownership_type='mitra',
+            owner_name='Mitra Yasmin',
+            address='Jl. KH. R. Abdullah Bin Nuh, Taman Yasmin, Bogor',
+            latitude='-6.559100',
+            longitude='106.774500',
+            gmaps_url='https://maps.google.com/?q=-6.5591,106.7745',
+            opening_hours='06:00 - 10:00 WIB',
+        )
+
+        self.partner_ciomas = Partner.objects.create(name='Mitra Khusus Ciomas')
+        self.partner_ciomas.branches.add(self.ciomas)
+
+        self.partner_yasmin = Partner.objects.create(name='Mitra Khusus Yasmin')
+        self.partner_yasmin.branches.add(self.yasmin)
+
+        self.prod_ciomas = Product.objects.create(
+            partner=self.partner_ciomas,
+            branch=self.ciomas,
+            name='Nasi Uduk Ciomas',
+            category='makanan_berat',
+        )
+        self.prod_yasmin = Product.objects.create(
+            partner=self.partner_yasmin,
+            branch=self.yasmin,
+            name='Lontong Sayur Yasmin',
+            category='makanan_berat',
+        )
+
+        call_command('setup_staff_accounts')
+
+    def test_role_inheritance_overrides_and_delegation_ceiling(self):
+        import json
+        from apps.core.models import StaffRole
+
+        self.client.login(username='adminmaster', password='serba10ribu123')
+
+        # 1. Master creates a custom role & assigns owner_yasmin via API
+        role_res = self.client.post(
+            '/admin/akses/api/roles/save/',
+            data=json.dumps({
+                'name': 'Owner Mitra Test',
+                'description': 'Owner cabang luar',
+                'permissions': [
+                    'pos_intake',
+                    'attendance_h1',
+                    'cashier_closure',
+                    'daily_stock_records',
+                    'monthly_matrix',
+                    'manage_partners',
+                    'manage_products',
+                    'manage_branch_staff',
+                ],
+            }),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(role_res.status_code, 200)
+        owner_role = StaffRole.objects.get(name='Owner Mitra Test')
+
+        create_owner = self.client.post(
+            '/admin/akses/api/users/save/',
+            data=json.dumps({
+                'username': 'owner_yasmin',
+                'password': 'PasswordYasmin123!',
+                'is_active': True,
+                'role_id': owner_role.id,
+                'all_branches': False,
+                'branch_ids': [self.yasmin.id],
+                'effective_permissions': owner_role.permissions,
+            }),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(create_owner.status_code, 200)
+        self.client.logout()
+
+        # 2. owner_yasmin logs in & verifies branch-isolated partners + access page
+        self.assertTrue(self.client.login(username='owner_yasmin', password='PasswordYasmin123!'))
+
+        pos_res = self.client.get('/admin/pos/intake/')
+        self.assertEqual(pos_res.status_code, 200)
+        self.assertContains(pos_res, 'Mitra Khusus Yasmin')
+        self.assertNotContains(pos_res, 'Mitra Khusus Ciomas')
+        self.assertNotContains(pos_res, 'id="header-branch-select"')
+
+        matrix_res = self.client.get('/admin/laporan/matriks/')
+        self.assertEqual(matrix_res.status_code, 200)
+        self.assertContains(matrix_res, 'Mitra Khusus Yasmin')
+        self.assertNotContains(matrix_res, 'Mitra Khusus Ciomas')
+
+        partner_admin_res = self.client.get('/admin/partners/partner/')
+        self.assertEqual(partner_admin_res.status_code, 200)
+        self.assertContains(partner_admin_res, 'Mitra Khusus Yasmin')
+        self.assertNotContains(partner_admin_res, 'Mitra Khusus Ciomas')
+
+        # 3. Delegation ceiling: owner_yasmin CAN create kasir_yasmin on Yasmin
+        kasir_role = StaffRole.objects.get(slug='kasir-cabang')
+        ok_kasir = self.client.post(
+            '/admin/akses/api/users/save/',
+            data=json.dumps({
+                'username': 'kasir_yasmin',
+                'password': 'KasirPassword123!',
+                'is_active': True,
+                'role_id': kasir_role.id,
+                'all_branches': False,
+                'branch_ids': [self.yasmin.id],
+                'effective_permissions': ['pos_intake', 'attendance_h1', 'manage_products'],
+            }),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(ok_kasir.status_code, 200)
+
+        # Verify override saved: +manage_products, -cashier_closure, -daily_stock_records
+        kasir_user = User.objects.get(username='kasir_yasmin')
+        self.assertIn('manage_products', kasir_user.access_profile.extra_permissions)
+        self.assertIn('cashier_closure', kasir_user.access_profile.revoked_permissions)
+
+        # 4. Delegation ceiling blocks cross-branch user, non-delegable perm, role edits, and master edits
+        bad_branch = self.client.post(
+            '/admin/akses/api/users/save/',
+            data=json.dumps({
+                'username': 'ilegal_ciomas',
+                'password': 'Password123!',
+                'role_id': kasir_role.id,
+                'branch_ids': [self.ciomas.id],
+                'effective_permissions': ['pos_intake'],
+            }),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(bad_branch.status_code, 403)
+
+        bad_perm = self.client.post(
+            '/admin/akses/api/users/save/',
+            data=json.dumps({
+                'username': 'ilegal_role',
+                'password': 'Password123!',
+                'role_id': kasir_role.id,
+                'branch_ids': [self.yasmin.id],
+                'effective_permissions': ['pos_intake', 'manage_roles'],
+            }),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(bad_perm.status_code, 403)
+
+        bad_role_edit = self.client.post(
+            '/admin/akses/api/roles/save/',
+            data=json.dumps({'name': 'Role Liar', 'permissions': ['pos_intake']}),
+            content_type='application/json',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(bad_role_edit.status_code, 403)
+
+        master = User.objects.get(username='adminmaster')
+        bad_master_del = self.client.post(
+            f'/admin/akses/api/users/{master.id}/delete/',
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(bad_master_del.status_code, 403)
+
+    def test_dynamic_comparison_and_unified_public_storefront(self):
+        import json
+        import re
+
+        today = timezone.localdate()
+        DailyStock.objects.create(
+            date=today,
+            branch=self.ciomas,
+            partner=self.partner_ciomas,
+            product=self.prod_ciomas,
+            stock_in=20,
+            stock_left=8,
+        )
+        DailyStock.objects.create(
+            date=today,
+            branch=self.yasmin,
+            partner=self.partner_yasmin,
+            product=self.prod_yasmin,
+            stock_in=15,
+            stock_left=5,
+        )
+
+        # Unified public storefront shows ALL branches + filter dropdown + Mitra Jaringan badge
+        home_res = self.client.get('/')
+        self.assertEqual(home_res.status_code, 200)
+        self.assertContains(home_res, 'id="catalog-branch-filter"')
+        self.assertContains(home_res, 'Mitra Jaringan')
+        self.assertContains(home_res, 'Serba 10 Ribu Yasmin')
+        m = re.search(
+            r'<script id="storefront-payload-json" type="application/json">(.*?)</script>',
+            home_res.content.decode('utf-8'),
+            re.S,
+        )
+        self.assertIsNotNone(m)
+        payload = json.loads(m.group(1))
+        self.assertEqual(payload['initial_branch_filter'], 'all')
+        branch_slugs_in_catalog = {it['branch_slug'] for it in payload['catalog']['live_items']}
+        self.assertEqual(branch_slugs_in_catalog, {'ciomas', 'yasmin'})
+
+        # Dynamic comparison API returns all 3 active branches for adminmaster
+        self.client.login(username='adminmaster', password='serba10ribu123')
+        comp_res = self.client.get('/laporan/api/komparasi/?range=1W')
+        self.assertEqual(comp_res.status_code, 200)
+        comp = comp_res.json()
+        slugs = {b['slug'] for b in comp['branches_summary']}
+        self.assertEqual(slugs, {'ciomas', 'dramaga', 'yasmin'})
+        self.assertEqual(comp['summary']['ciomas']['total_pcs'], 12)
+        self.assertEqual(comp['summary']['yasmin']['total_pcs'], 10)
+        self.assertEqual(comp['summary']['winner'], 'Ciomas')
+
 
