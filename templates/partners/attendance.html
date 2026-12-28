@@ -25,7 +25,8 @@
 
             <!-- Branch & Date Selector -->
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Branch Selector -->
+                <!-- Branch Selector (Master) / Locked Branch Badge (Branch Admin) -->
+                {% if branches|length > 1 %}
                 <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
                     {% for b in branches %}
                     <a href="?branch={{ b.slug }}&date={{ target_date|date:'Y-m-d' }}" 
@@ -39,6 +40,11 @@
                     </a>
                     {% endfor %}
                 </div>
+                {% else %}
+                <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-red-50 text-brand-900 border border-red-200 min-h-[36px]">
+                    {{ selected_branch.name }}
+                </span>
+                {% endif %}
 
                 <!-- Quick Date Presets (H-1 vs Hari Ini) -->
                 <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">

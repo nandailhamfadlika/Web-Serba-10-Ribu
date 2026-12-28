@@ -7,6 +7,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.db import transaction
 from django.utils import timezone
 from apps.branches.models import Branch
+from apps.core.access import get_user_branch_slug, resolve_branch_for_user
 from .models import Partner, DailyAttendance
 from .forms import QuickPartnerForm
 
@@ -27,11 +28,10 @@ def attendance_h1_view(request):
     Admin/operator menginput kesiapan antar mitra untuk jadwal besok pagi
     berdasarkan konfirmasi WhatsApp mitra.
     """
-    branches = Branch.objects.filter(is_active=True).order_by('name')
-    selected_slug = request.GET.get('branch', 'ciomas')
-    selected_branch = branches.filter(slug=selected_slug).first()
-    if not selected_branch and branches.exists():
-        selected_branch = branches.first()
+    branches, selected_branch, is_branch_locked = resolve_branch_for_user(
+        request,
+        request.GET.get('branch'),
+    )
 
     today = timezone.localdate()
 
@@ -148,6 +148,7 @@ def attendance_h1_view(request):
     context = {
         'branches': branches,
         'selected_branch': selected_branch,
+        'is_branch_locked': is_branch_locked,
         'target_date': target_date,
         'today': today,
         'tomorrow': today + timedelta(days=1),
@@ -184,6 +185,10 @@ def api_toggle_attendance(request):
         branch = Branch.objects.get(id=branch_id)
     except (ValueError, Partner.DoesNotExist, Branch.DoesNotExist):
         return JsonResponse({'status': 'error', 'message': 'Mitra, cabang, atau tanggal tidak valid.'}, status=400)
+
+    locked_slug = get_user_branch_slug(request.user)
+    if locked_slug and branch.slug != locked_slug:
+        return JsonResponse({'status': 'error', 'message': 'Akses cabang ditolak.'}, status=403)
 
     if status in ('belum', 'reset'):
         DailyAttendance.objects.filter(date=att_date, partner=partner, branch=branch).delete()

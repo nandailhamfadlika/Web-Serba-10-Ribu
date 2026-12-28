@@ -11,7 +11,7 @@
                 <span>⚡</span> Command Center Operasional
             </div>
             <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Serba 10 Ribu Group <span class="text-brand-600 font-extrabold">(Ciomas & Dramaga)</span>
+                Serba 10 Ribu Group <span class="text-brand-600 font-extrabold">{% if user_branch_name %}({{ user_branch_name }}){% else %}(Ciomas & Dramaga){% endif %}</span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl font-medium">
                 Selamat bertugas, <strong class="text-slate-900 font-bold">{{ request.user.username|capfirst }}</strong>. Kelola stok masuk subuh, absensi H-1 mitra, rekonsiliasi kas gerai, dan laporan bagi hasil konsinyasi.
@@ -36,7 +36,7 @@
             <span class="text-xs font-semibold text-slate-400">Pintasan Harian</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 {% if is_master_admin %}lg:grid-cols-3 xl:grid-cols-5{% else %}lg:grid-cols-3{% endif %} gap-4">
             
             <!-- 1. POS Intake -->
             <a href="{% url 'inventory:pos_intake' %}" 
@@ -98,6 +98,7 @@
                 </div>
             </a>
 
+            {% if is_master_admin %}
             <!-- 4. Matriks Bulanan -->
             <a href="{% url 'finances:monthly_matrix' %}" 
                class="group bg-white hover:bg-orange-50/40 border border-slate-200/80 hover:border-orange-300 rounded-2xl p-5 shadow-xs transition-all flex flex-col justify-between">
@@ -137,6 +138,7 @@
                     <span class="group-hover:translate-x-1 transition-transform">→</span>
                 </div>
             </a>
+            {% endif %}
 
         </div>
     </div>
@@ -146,7 +148,7 @@
         <div class="flex items-center justify-between mb-4">
             <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <span>🗄️</span>
-                <span>Database Master Data & Manajemen Tabel</span>
+                <span>{% if is_master_admin %}Database Master Data & Manajemen Tabel{% else %}Arsip Transaksi & Absensi Cabang{% endif %}</span>
             </h2>
             <span class="text-xs font-semibold text-slate-400">Data Master Sistem</span>
         </div>

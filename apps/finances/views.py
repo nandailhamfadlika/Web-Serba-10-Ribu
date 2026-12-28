@@ -12,6 +12,7 @@ from django.db.models.functions import Greatest
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 from apps.branches.models import Branch
+from apps.core.access import is_branch_admin, resolve_branch_for_user
 from apps.partners.models import Partner
 from apps.inventory.models import DailyStock
 from .models import DailyCashflow
@@ -31,6 +32,10 @@ def monthly_matrix_view(request):
     """
     Laporan 1: Matriks Summary Bulanan Mitra UMKM (1 s.d. 31 hari).
     """
+    if is_branch_admin(request.user):
+        messages.error(request, "Menu ini khusus Owner / Admin Master.")
+        return redirect('admin:index')
+
     branches = Branch.objects.filter(is_active=True).order_by('name')
     selected_slug = request.GET.get('branch', 'ciomas')
     selected_branch = branches.filter(slug=selected_slug).first()
@@ -154,11 +159,10 @@ def cashier_closure_view(request):
     """
     Laporan 2: Daily Cashier Closure (Resume Kas Kasir Harian) dengan bulk_update atomik.
     """
-    branches = Branch.objects.filter(is_active=True).order_by('name')
-    selected_slug = request.GET.get('branch', 'ciomas')
-    selected_branch = branches.filter(slug=selected_slug).first()
-    if not selected_branch and branches.exists():
-        selected_branch = branches.first()
+    branches, selected_branch, is_branch_locked = resolve_branch_for_user(
+        request,
+        request.GET.get('branch'),
+    )
 
     today = timezone.localdate()
     date_str = request.GET.get('date')
@@ -247,6 +251,7 @@ def cashier_closure_view(request):
     context = {
         'branches': branches,
         'selected_branch': selected_branch,
+        'is_branch_locked': is_branch_locked,
         'target_date': target_date,
         'today': today,
         'cashflow': cashflow,
@@ -266,6 +271,10 @@ def branch_comparison_view(request):
     """
     Laporan 3: Head-to-Head Branch Comparison (Ciomas vs Dramaga).
     """
+    if is_branch_admin(request.user):
+        messages.error(request, "Menu ini khusus Owner / Admin Master.")
+        return redirect('admin:index')
+
     return render(request, 'reports/branch_comparison.html')
 
 
@@ -278,6 +287,12 @@ def branch_comparison_api(request):
     denied = _require_staff_json(request)
     if denied:
         return denied
+
+    if is_branch_admin(request.user):
+        return JsonResponse(
+            {'status': 'error', 'message': 'Akses ditolak. Khusus Admin Master.'},
+            status=403
+        )
 
     range_param = request.GET.get('range', '1W').upper()
     today = timezone.localdate()

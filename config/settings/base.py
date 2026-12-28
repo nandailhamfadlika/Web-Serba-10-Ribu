@@ -68,6 +68,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.core.context_processors.staff_access_context',
             ],
         },
     },
@@ -86,11 +87,13 @@ USE_TZ = True
 # Stores session in cryptographically signed browser cookie so login persists across serverless lambda instances!
 SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 SESSION_COOKIE_NAME = 'serba10ribu_session'
-SESSION_COOKIE_AGE = 1209600  # 14 days
+SESSION_COOKIE_AGE = 28800  # 8 hours hard cap
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
+LOGOUT_REDIRECT_URL = '/admin/login/'
 
 
 # Static files (CSS, JavaScript, Images)

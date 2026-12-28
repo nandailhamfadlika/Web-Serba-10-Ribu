@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
+from apps.branches.models import Branch
+from apps.core.access import get_user_branch_slug
 from .models import Partner, DailyAttendance
 
 @admin.register(Partner)
@@ -111,3 +113,16 @@ class DailyAttendanceAdmin(admin.ModelAdmin):
     search_fields = ('partner__name', 'notes')
     ordering = ('-date', 'branch', 'partner')
     list_per_page = 15
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request).select_related('branch', 'partner')
+        locked_slug = get_user_branch_slug(request.user)
+        if locked_slug:
+            qs = qs.filter(branch__slug=locked_slug)
+        return qs
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        locked_slug = get_user_branch_slug(request.user)
+        if locked_slug and db_field.name == 'branch':
+            kwargs['queryset'] = Branch.objects.filter(slug=locked_slug)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

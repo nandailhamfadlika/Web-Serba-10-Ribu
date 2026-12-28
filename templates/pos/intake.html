@@ -1,363 +1,873 @@
 {% extends 'admin/admin_base.html' %}
 {% load static %}
 
-{% block title %}Fast In-Take POS | Serba 10 Ribu {{ selected_branch.name }}{% endblock %}
+{% block title %}POS Pagi (Fast In-Take) | Serba 10 Ribu {{ selected_branch.name }}{% endblock %}
+
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+  #pos-intake-app {
+    --pos-paper: #FAF8F5;
+    --pos-subtle: #F3EFEA;
+    --pos-card: #FFFFFF;
+    --pos-border: #E6E0D6;
+    --pos-border-strong: #D5CCC0;
+    --pos-ink: #181512;
+    --pos-muted: #5C554E;
+    --pos-brand: #E52329;
+    --pos-brand-dark: #C4191F;
+    --pos-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --pos-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  #pos-intake-app .pos-display {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Override admin/base.html global input padding/border rules inside POS */
+  #pos-intake-app input[type="search"].pos-search-input {
+    padding: 8px 34px 8px 36px !important;
+    border: 1.5px solid var(--pos-border) !important;
+    border-radius: 12px !important;
+    background-color: var(--pos-paper) !important;
+    box-shadow: none !important;
+    color: var(--pos-ink) !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    width: 100% !important;
+  }
+  #pos-intake-app input[type="search"].pos-search-input-compact {
+    padding: 6px 12px 6px 32px !important;
+    border: 1.5px solid var(--pos-border) !important;
+    border-radius: 10px !important;
+    background-color: var(--pos-paper) !important;
+    box-shadow: none !important;
+    color: var(--pos-ink) !important;
+    font-size: 12px !important;
+    width: 100% !important;
+  }
+  #pos-intake-app input[type="search"].pos-search-input:focus,
+  #pos-intake-app input[type="search"].pos-search-input-compact:focus {
+    background-color: #FFFFFF !important;
+    border-color: var(--pos-brand) !important;
+    box-shadow: 0 0 0 3px rgba(229, 35, 41, 0.12) !important;
+    outline: none !important;
+  }
+
+  #pos-intake-app #drawer-qty-input {
+    min-height: 56px !important;
+    font-size: 1.5rem !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+    padding: 10px 14px !important;
+    border: 1.5px solid var(--pos-border-strong) !important;
+    border-radius: 12px !important;
+    background-color: var(--pos-paper) !important;
+    color: var(--pos-ink) !important;
+    box-shadow: none !important;
+    width: 100% !important;
+  }
+  #pos-intake-app #drawer-qty-input:focus {
+    background-color: #FFFFFF !important;
+    border-color: var(--pos-brand) !important;
+    box-shadow: 0 0 0 3px rgba(229, 35, 41, 0.14) !important;
+  }
+
+  #pos-intake-app .pos-field {
+    width: 100% !important;
+    min-height: 44px !important;
+    padding: 9px 12px !important;
+    border: 1.5px solid var(--pos-border-strong) !important;
+    border-radius: 12px !important;
+    background-color: var(--pos-paper) !important;
+    color: var(--pos-ink) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    box-shadow: none !important;
+  }
+  #pos-intake-app .pos-field:focus {
+    background-color: #FFFFFF !important;
+    border-color: var(--pos-brand) !important;
+    box-shadow: 0 0 0 3px rgba(229, 35, 41, 0.12) !important;
+  }
+
+  /* Category icon surface tones */
+  #pos-intake-app .pos-cat-berat {
+    background-color: #FEF2F2;
+    color: #C4191F;
+    border: 1px solid #FECACA;
+  }
+  #pos-intake-app .pos-cat-snack {
+    background-color: #FFFBEB;
+    color: #B45309;
+    border: 1px solid #FDE68A;
+  }
+  #pos-intake-app .pos-cat-minuman {
+    background-color: #F0F9FF;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+  }
+  #pos-intake-app .pos-cat-lainnya {
+    background-color: #ECFDF3;
+    color: #15803D;
+    border: 1px solid #BBF7D0;
+  }
+
+  /* Tactile motion — explicit properties only */
+  #pos-intake-app .pos-tactile {
+    transition: transform 140ms var(--pos-ease-out), background-color 150ms var(--pos-ease-out), border-color 150ms var(--pos-ease-out), color 150ms var(--pos-ease-out);
+  }
+  #pos-intake-app .pos-tactile:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  #pos-intake-app .pos-menu-card {
+    transition: transform 160ms var(--pos-ease-out), border-color 150ms var(--pos-ease-out), background-color 150ms var(--pos-ease-out);
+  }
+  #pos-intake-app .pos-menu-card:active {
+    transform: scale(0.985);
+  }
+  #pos-intake-app .pos-menu-card.is-selected {
+    border-color: #E52329 !important;
+    box-shadow: 0 0 0 2px rgba(229, 35, 41, 0.22);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    #pos-intake-app .pos-menu-card:hover:not(.is-selected) {
+      transform: translateY(-2px);
+      border-color: var(--pos-border-strong);
+    }
+  }
+
+  /* Slide-over drawer (mobile bottom sheet, desktop right panel) */
+  #pos-intake-app .pos-drawer-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--pos-ease-out);
+  }
+  #pos-intake-app .pos-drawer-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #pos-intake-app .pos-drawer-panel {
+    transform: translateY(100%);
+    transition: transform 180ms var(--pos-ease-out);
+    will-change: transform;
+  }
+  #pos-intake-app .pos-drawer-panel.is-open {
+    transform: translateY(0);
+    transition: transform 240ms var(--pos-ease-drawer);
+  }
+  @media (min-width: 640px) {
+    #pos-intake-app .pos-drawer-panel {
+      transform: translateX(100%);
+    }
+    #pos-intake-app .pos-drawer-panel.is-open {
+      transform: translateX(0);
+    }
+  }
+
+  /* Modals */
+  #pos-intake-app .pos-modal-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms var(--pos-ease-out);
+  }
+  #pos-intake-app .pos-modal-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #pos-intake-app .pos-modal-card {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    transition: transform 160ms var(--pos-ease-out), opacity 160ms var(--pos-ease-out);
+  }
+  #pos-intake-app .pos-modal-backdrop.is-open .pos-modal-card {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    transition: transform 220ms var(--pos-ease-drawer), opacity 200ms var(--pos-ease-out);
+  }
+
+  /* Toast */
+  #pos-intake-app .pos-toast {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+    transition: opacity 180ms var(--pos-ease-out), transform 220ms var(--pos-ease-drawer);
+    pointer-events: none;
+  }
+  #pos-intake-app .pos-toast.is-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  #pos-intake-app .pos-thin-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  #pos-intake-app .pos-thin-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #pos-intake-app .pos-thin-scroll::-webkit-scrollbar-thumb {
+    background-color: #D5CCC0;
+    border-radius: 9999px;
+  }
+
+  #pos-intake-app h1 {
+    margin-bottom: 0 !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #pos-intake-app *, #pos-intake-app *::before, #pos-intake-app *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+    #pos-intake-app .pos-menu-card:hover,
+    #pos-intake-app .pos-tactile:active {
+      transform: none !important;
+    }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div id="pos-intake-app" data-branch-slug="{{ selected_branch.slug }}">
+<div id="pos-intake-app"
+     data-branch-slug="{{ selected_branch.slug }}"
+     data-intake-url="{% url 'inventory:pos_intake' %}?branch={{ selected_branch.slug }}"
+     data-quick-partner-url="/mitra/api/quick-create/"
+     data-quick-product-url="{% url 'inventory:quick_create_product_api' %}"
+     class="bg-[#FAF8F5] text-[#181512] -m-3.5 sm:-m-6 lg:-m-8 p-3.5 sm:p-6 lg:p-8 min-h-[calc(100vh-64px)]">
 
-<!-- Top Operational Sub-header -->
-<section class="bg-white border-b border-slate-200 py-4 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            
-            <!-- Title & Operational Window -->
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-brand-50 text-brand-900 border border-brand-200">
-                        ⚡ FAST IN-TAKE POS
-                    </span>
-                    <span class="text-xs text-slate-500 font-semibold">
-                        Sesi Pagi (Subuh - 08:00 WIB)
-                    </span>
-                </div>
-                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
-                    Serah Terima Drop Barang Masuk: {{ selected_branch.name }}
-                </h1>
-            </div>
+  {# Hidden CSRF token inside app root so JS reads from DOM (compatible with CSRF_COOKIE_HTTPONLY) #}
+  <div class="hidden" aria-hidden="true">{% csrf_token %}</div>
 
-            <!-- Branch Toggle & Date Status -->
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
-                    {% for b in branches %}
-                    <a href="?branch={{ b.slug }}" 
-                       class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all min-h-[36px] flex items-center
-                       {% if b.slug == selected_branch.slug %}
-                           bg-brand-600 text-white shadow-sm
-                       {% else %}
-                           text-slate-600 hover:text-slate-900
-                       {% endif %}">
-                        {{ b.name }}
-                    </a>
-                    {% endfor %}
-                </div>
-                <span class="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200 min-h-[36px] flex items-center">
-                    📅 {{ today|date:"d M Y" }}
-                </span>
-            </div>
-
+  <!-- Top Operational Header & KPI Summary -->
+  <section class="bg-white border border-[#E6E0D6] rounded-2xl p-4 sm:p-5 mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[#5C554E] mb-1">
+          <span class="inline-flex items-center gap-1.5 font-bold text-[#181512]">
+            <span class="w-2 h-2 rounded-full bg-[#E52329]" aria-hidden="true"></span>
+            Serba 10 Ribu
+          </span>
+          <span aria-hidden="true">/</span>
+          <span>{{ selected_branch.name }}</span>
+          <span aria-hidden="true">/</span>
+          <span class="tabular-nums">{{ today|date:"d M Y" }}</span>
+          <span aria-hidden="true">/</span>
+          <span>Sesi Subuh sampai 08:00 WIB</span>
         </div>
+        <h1 class="pos-display text-xl sm:text-2xl font-extrabold text-[#181512] leading-tight">
+          POS Pagi: Terima Barang Masuk
+        </h1>
+        <p class="text-xs text-[#5C554E] mt-1">
+          Klik kartu menu di grid untuk mencatat porsi masuk, lampirkan bukti foto serah terima, dan pantau riwayat pagi ini.
+        </p>
+      </div>
 
-        <!-- Morning Operational Metric Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-100">
-            <div class="bg-red-50/60 border border-red-200/80 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                    <div class="text-[11px] font-bold text-brand-800 uppercase tracking-wider">Total Porsi Masuk</div>
-                    <div class="text-xl font-black text-slate-900">{{ total_porsi }} <span class="text-xs font-medium text-slate-500">pcs</span></div>
-                </div>
-                <div class="w-10 h-10 rounded-lg bg-brand-500/20 text-brand-700 flex items-center justify-center font-bold text-lg">
-                    📦
-                </div>
-            </div>
-
-            <div class="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                    <div class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Mitra Sudah Drop</div>
-                    <div class="text-xl font-black text-slate-900">{{ total_mitra }} <span class="text-xs font-medium text-slate-500">mitra</span></div>
-                </div>
-                <div class="w-10 h-10 rounded-lg bg-emerald-500/20 text-emerald-700 flex items-center justify-center font-bold text-lg">
-                    👥
-                </div>
-            </div>
-
-            <div class="bg-blue-50/60 border border-blue-200/80 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                    <div class="text-[11px] font-bold text-blue-800 uppercase tracking-wider">Estimasi Nilai Barang</div>
-                    <div class="text-xl font-black text-slate-900">Rp {{ total_nominal_rp|default:"0"|floatformat:"0" }}</div>
-                </div>
-                <div class="w-10 h-10 rounded-lg bg-blue-500/20 text-blue-700 flex items-center justify-center font-bold text-lg">
-                    💰
-                </div>
-            </div>
+      <!-- Branch Switcher (Master) or Locked Branch Pill (Branch Admin) -->
+      <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0">
+        {% if branches|length > 1 %}
+        <div class="inline-flex p-1 bg-[#F3EFEA] rounded-xl border border-[#E6E0D6]" role="navigation" aria-label="Pilih cabang gerai">
+          {% for b in branches %}
+          <a href="?branch={{ b.slug }}"
+             class="pos-tactile px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold whitespace-nowrap flex items-center
+             {% if b.slug == selected_branch.slug %}
+               bg-[#E52329] text-white
+             {% else %}
+               text-[#5C554E] hover:text-[#181512]
+             {% endif %}">
+            {{ b.name }}
+          </a>
+          {% endfor %}
         </div>
-
+        {% else %}
+        <div class="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] text-xs font-bold">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>{{ selected_branch.name }}</span>
+        </div>
+        {% endif %}
+      </div>
     </div>
-</section>
 
-<!-- Main POS Workplace Layout -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-        <!-- Left Column: Fast In-Take POS Entry Form (5 Cols) -->
-        <div class="lg:col-span-5">
-            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 border border-slate-200 lg:sticky lg:top-20">
-                
-                <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                    <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                        <span>📝 Form Terima Barang</span>
-                    </h2>
-                    <span class="text-[11px] font-semibold text-slate-500">
-                        {{ selected_branch.name }}
-                    </span>
-                </div>
-
-                <form method="POST" enctype="multipart/form-data" class="space-y-4">
-                    {% csrf_token %}
-
-                    <!-- 1. Mitra UMKM Selection -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-bold text-slate-700">
-                                1. Pilih Mitra UMKM <span class="text-rose-500">*</span>
-                            </label>
-                            <button type="button" id="btn-open-modal-mitra"
-                                    class="text-[11px] font-bold text-brand-700 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition-colors border border-brand-200">
-                                + Tambah Mitra Baru
-                            </button>
-                        </div>
-                        
-                        {{ form.partner }}
-                    </div>
-
-                    <!-- 2. Menu Makanan Selection -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-bold text-slate-700">
-                                2. Pilih Menu Kuliner <span class="text-rose-500">*</span>
-                            </label>
-                            <button type="button" id="btn-toggle-new-menu"
-                                    class="text-[11px] font-semibold text-slate-500 hover:text-brand-600">
-                                + Menu Baru Lainnya
-                            </button>
-                        </div>
-                        {{ form.product }}
-
-                        <!-- Input Menu Baru On-The-Fly -->
-                        <div id="new-menu-container" class="hidden mt-2 p-3 bg-brand-50/60 rounded-xl border border-brand-200 space-y-2">
-                            <div class="text-[11px] font-bold text-brand-900">
-                                💡 Tambah Menu Baru Untuk Mitra Ini:
-                            </div>
-                            {{ form.new_product_name }}
-                            <div>
-                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kategori Menu:</label>
-                                {{ form.new_product_category }}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 3. Kuantitas Barang Masuk (Pcs) -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">
-                            3. Jumlah Kuantitas Masuk (Pcs) <span class="text-rose-500">*</span>
-                        </label>
-                        {{ form.stock_in }}
-
-                        <!-- Stepper Quick Touch Pills -->
-                        <div class="grid grid-cols-4 gap-1.5 mt-2">
-                            <button type="button" data-step="-5" class="stepper-btn text-xs font-bold py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition-colors">
-                                -5
-                            </button>
-                            <button type="button" data-step="-1" class="stepper-btn text-xs font-bold py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition-colors">
-                                -1
-                            </button>
-                            <button type="button" data-step="5" class="stepper-btn text-xs font-bold py-2 bg-brand-50 hover:bg-brand-100 text-brand-800 rounded-lg transition-colors border border-brand-200">
-                                +5
-                            </button>
-                            <button type="button" data-step="10" class="stepper-btn text-xs font-bold py-2 bg-brand-100 hover:bg-brand-200 text-brand-900 rounded-lg transition-colors border border-brand-300">
-                                +10
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 4. Upload Bukti Serah Terima Kamera Foto Fisik -->
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">
-                            4. Foto Bukti Serah Terima Fisik (Retensi H+7)
-                        </label>
-                        
-                        <label for="input-proof-photo" 
-                               class="cursor-pointer flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-2xl p-4 text-center bg-slate-50 hover:bg-brand-50/50 transition-colors">
-                            <div class="text-2xl mb-1">📸</div>
-                            <span id="photo-upload-label" class="text-xs font-bold text-slate-700">
-                                Klik untuk Buka Kamera / Pilih Foto
-                            </span>
-                            <span class="text-[10px] text-slate-400 mt-0.5">
-                                Bukti fisik otomatis dibersihkan pada H+7
-                            </span>
-                        </label>
-                        {{ form.proof_photo }}
-
-                        <!-- Preview Thumbnail -->
-                        <div id="photo-preview-container" class="hidden mt-2 p-2 bg-slate-100 rounded-xl flex items-center gap-3">
-                            <img id="photo-preview-img" class="w-12 h-12 object-cover rounded-lg border border-slate-300" src="" alt="Preview Bukti">
-                            <span class="text-xs text-slate-600 font-medium">Foto siap diupload bersama data in-take</span>
-                        </div>
-                    </div>
-
-                    <!-- Submit Button -->
-                    <button type="submit" id="btn-submit-pos-intake"
-                            class="w-full py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold rounded-2xl shadow-lg shadow-brand-600/30 transition-all text-sm flex items-center justify-center gap-2 min-h-[48px]">
-                        <span>Simpan In-Take Barang</span>
-                    </button>
-
-                </form>
-
-            </div>
+    <!-- 3 Live Operational KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#F3EFEA]">
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-[#5C554E]">Total Porsi Masuk</div>
+          <div class="mt-0.5 flex items-baseline gap-1.5">
+            <span id="kpi-porsi" class="pos-display text-xl font-extrabold tabular-nums text-[#181512]">{{ total_porsi }}</span>
+            <span class="text-xs font-medium text-[#5C554E]">pcs</span>
+          </div>
         </div>
-
-        <!-- Right Column: Live In-Take Feed Hari Ini (7 Cols) -->
-        <div class="lg:col-span-7">
-            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-slate-200/60 border border-slate-200">
-                
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
-                    <div>
-                        <h2 class="text-base font-extrabold text-slate-900">
-                            Riwayat In-Take Pagi Ini
-                        </h2>
-                        <p class="text-xs text-slate-500">
-                            {{ today_intakes|length }} catatan transaksi masuk hari ini
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <label for="filter-pos-intakes" class="sr-only">Cari riwayat in-take</label>
-                        <input type="search" id="filter-pos-intakes" placeholder="Cari menu atau mitra..."
-                               class="text-xs rounded-xl border border-slate-200 px-3 py-1.5 bg-slate-50 focus:bg-white focus:border-brand-500 outline-none w-44 sm:w-52">
-                        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0">
-                            Live Subuh
-                        </span>
-                    </div>
-                </div>
-
-                {% if today_intakes %}
-                <div class="space-y-3" id="pos-intakes-list">
-                    {% for item in today_intakes %}
-                    <div class="pos-intake-row p-3.5 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-red-50/30 transition-colors flex items-center justify-between gap-3"
-                         data-search="{{ item.product.name|lower }} {{ item.partner.name|lower }}">
-                        
-                        <div class="flex items-center gap-3">
-                            <!-- Thumbnail / Icon -->
-                            <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                                {% if item.proof_photo %}
-                                    <a href="{{ item.proof_photo.url }}" target="_blank">
-                                        <img src="{{ item.proof_photo.url }}" class="w-full h-full object-cover" alt="Bukti">
-                                    </a>
-                                {% else %}
-                                    <span class="text-lg">🍱</span>
-                                {% endif %}
-                            </div>
-
-                            <div>
-                                <div class="font-extrabold text-slate-900 text-sm leading-tight">
-                                    {{ item.product.name }}
-                                </div>
-                                <div class="text-xs text-brand-700 font-semibold">
-                                    Mitra: {{ item.partner.name }}
-                                </div>
-                                <div class="text-[10px] text-slate-400 mt-0.5">
-                                    Update: {{ item.updated_at|date:"H:i:s" }} WIB
-                                    {% if item.proof_photo %}
-                                        <span class="text-emerald-600 font-semibold">• 📸 Bukti Ada</span>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Quantity & Payout Info -->
-                        <div class="text-right flex-shrink-0">
-                            <span class="inline-block text-sm font-black text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-sm">
-                                {{ item.stock_in }} pcs
-                            </span>
-                            <div class="text-[10px] text-slate-500 font-medium mt-1">
-                                Payout: Rp {{ item.partner_payout|floatformat:"0" }}
-                            </div>
-                        </div>
-
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-12 border border-dashed border-slate-200 rounded-2xl p-6">
-                    <div class="text-3xl mb-2">🌅</div>
-                    <h3 class="text-sm font-bold text-slate-700">Belum Ada In-Take yang Dicatat</h3>
-                    <p class="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                        Gunakan form di sebelah kiri untuk mulai mencatat serah terima barang masuk subuh ini.
-                    </p>
-                </div>
-                {% endif %}
-
-            </div>
+        <div class="w-10 h-10 rounded-lg pos-cat-berat flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+            <path d="m3.3 7 8.7 5 8.7-5"/>
+            <path d="M12 22V12"/>
+          </svg>
         </div>
+      </div>
 
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-[#5C554E]">Mitra Sudah Drop</div>
+          <div class="mt-0.5 flex items-baseline gap-1.5">
+            <span id="kpi-mitra" class="pos-display text-xl font-extrabold tabular-nums text-[#181512]">{{ total_mitra }}</span>
+            <span class="text-xs font-medium text-[#5C554E]">mitra</span>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-lg pos-cat-lainnya flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="bg-[#FAF8F5] border border-[#E6E0D6] rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-[#5C554E]">Estimasi Nilai Barang</div>
+          <div class="mt-0.5">
+            <span id="kpi-nominal" class="pos-display text-xl font-extrabold tabular-nums text-[#181512]">Rp {{ total_nominal_rp|default:"0"|floatformat:"0" }}</span>
+          </div>
+        </div>
+        <div class="w-10 h-10 rounded-lg pos-cat-minuman flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="12" x="2" y="6" rx="2"/>
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M6 12h.01M18 12h.01"/>
+          </svg>
+        </div>
+      </div>
     </div>
-</section>
+  </section>
 
-<!-- Modal Pop-up "Tambah Mitra Baru" On-The-Fly -->
-<div id="modal-tambah-mitra" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-scale-up">
-        
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-            <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
-                <span>✨ Tambah Mitra Baru (On-The-Fly)</span>
-            </h3>
-            <button type="button" id="btn-close-modal-mitra" 
-                    class="text-slate-400 hover:text-slate-600 p-1 rounded-lg min-h-[36px] min-w-[36px] flex items-center justify-center">
-                ✕
+  <!-- Main 2-Column Workspace -->
+  <div class="flex flex-col lg:flex-row items-start gap-5 lg:gap-6">
+
+    <!-- LEFT COLUMN: Filter & Search Sidebar -->
+    <aside class="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-5">
+      <div class="bg-white border border-[#E6E0D6] rounded-2xl overflow-hidden">
+
+        <!-- Search + Mobile Filter Toggle -->
+        <div class="p-3.5 sm:p-4 space-y-2.5 border-b border-[#E6E0D6]">
+          <div class="flex items-center justify-between gap-2">
+            <label for="pos-search-input" class="text-xs font-bold text-[#181512]">
+              Cari Menu atau Mitra
+            </label>
+            <span class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded border border-[#E6E0D6] bg-[#FAF8F5] text-xs text-[#5C554E] font-mono" title="Tekan / untuk fokus pencarian">/</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
+              <svg class="w-4 h-4 text-[#5C554E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="pos-search-input" type="search" autocomplete="off"
+                     placeholder="Cari nasi uduk, bolen, mitra..."
+                     class="pos-search-input min-h-[44px]" />
+              <button id="pos-btn-clear-search" type="button" aria-label="Bersihkan pencarian"
+                      class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg items-center justify-center text-[#5C554E] hover:text-[#181512] z-10">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+
+            <button id="pos-btn-mobile-filters" type="button" aria-expanded="false" aria-controls="pos-sidebar-filter-body"
+                    class="lg:hidden pos-tactile inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] text-xs font-bold text-[#181512] shrink-0">
+              <svg class="w-4 h-4 text-[#5C554E]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="21" x2="14" y1="4" y2="4"/>
+                <line x1="10" x2="3" y1="4" y2="4"/>
+                <line x1="21" x2="12" y1="12" y2="12"/>
+                <line x1="8" x2="3" y1="12" y2="12"/>
+                <line x1="21" x2="16" y1="20" y2="20"/>
+                <line x1="12" x2="3" y1="20" y2="20"/>
+                <line x1="14" x2="14" y1="2" y2="6"/>
+                <line x1="8" x2="8" y1="10" y2="14"/>
+                <line x1="16" x2="16" y1="18" y2="22"/>
+              </svg>
+              <span>Filter</span>
+              <span id="pos-mobile-filter-count" class="hidden tabular-nums px-1.5 py-0.5 rounded-md bg-[#E52329] text-white text-xs leading-none">0</span>
             </button>
+          </div>
         </div>
 
-        <form id="form-quick-partner" class="space-y-3">
-            {% csrf_token %}
-            <div id="quick-partner-feedback" class="hidden p-2.5 rounded-xl text-xs font-bold"></div>
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">
-                    Nama Mitra UMKM <span class="text-rose-500">*</span>
-                </label>
-                {{ quick_partner_form.name }}
-            </div>
+        <!-- Collapsible Filter Body -->
+        <div id="pos-sidebar-filter-body" class="hidden lg:block divide-y divide-[#F3EFEA]">
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">
-                    Nomor WhatsApp
-                </label>
-                {{ quick_partner_form.phone_number }}
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">
-                    Bank / E-Wallet (Opsional)
-                </label>
-                {{ quick_partner_form.bank_name }}
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">
-                        Atas Nama
-                    </label>
-                    {{ quick_partner_form.bank_account_name }}
+          <!-- H-1 Attendance Toggle -->
+          <div class="p-3.5 sm:p-4">
+            <label for="pos-toggle-h1" class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] cursor-pointer select-none">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-[#181512] flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#B45309] shrink-0" aria-hidden="true"></span>
+                  <span>Hanya Jadwal Hadir H-1</span>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">
-                        No Rekening
-                    </label>
-                    {{ quick_partner_form.bank_account_number }}
+                <div class="text-xs text-[#5C554E] mt-0.5">
+                  <span id="pos-h1-menu-count" class="tabular-nums font-semibold">0</span> menu dijadwalkan drop
                 </div>
-            </div>
+              </div>
+              <input id="pos-toggle-h1" type="checkbox" class="w-4 h-4 accent-[#E52329] shrink-0 rounded" />
+            </label>
+          </div>
 
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button type="submit" 
-                        class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow transition-colors min-h-[44px]">
-                    Simpan & Pilih Mitra
-                </button>
-            </div>
-        </form>
+          <!-- Category Filter -->
+          <div class="p-3.5 sm:p-4 space-y-2">
+            <div class="text-xs font-bold text-[#181512] px-0.5">Kategori Menu</div>
+            <div id="pos-category-filter-list" class="space-y-1" role="group" aria-label="Filter kategori menu"></div>
+          </div>
 
+          <!-- Partner Filter -->
+          <div class="p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex items-center justify-between px-0.5">
+              <span class="text-xs font-bold text-[#181512]">Mitra UMKM</span>
+              <button id="pos-btn-all-partners" type="button" class="hidden text-xs font-bold text-[#E52329] hover:underline">
+                Semua Mitra
+              </button>
+            </div>
+            <div class="relative">
+              <label for="pos-partner-search-input" class="sr-only">Saring nama mitra</label>
+              <svg class="w-3.5 h-3.5 text-[#5C554E] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="pos-partner-search-input" type="search" autocomplete="off"
+                     placeholder="Saring nama mitra..."
+                     class="pos-search-input-compact min-h-[38px]" />
+            </div>
+            <div id="pos-partner-filter-list" class="max-h-56 overflow-y-auto pos-thin-scroll space-y-1 pr-1" role="group" aria-label="Filter mitra UMKM"></div>
+          </div>
+
+          <!-- Reset Filter Button -->
+          <div id="pos-sidebar-reset-wrap" class="hidden p-3.5 sm:p-4">
+            <button id="pos-btn-reset-filters" type="button"
+                    class="pos-tactile w-full min-h-[42px] px-3 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F3EFEA] text-xs font-bold text-[#181512] inline-flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span>Reset Semua Filter</span>
+            </button>
+          </div>
+
+          <!-- Sidebar Footer Actions -->
+          <div class="p-3.5 sm:p-4 space-y-2 bg-[#FAF8F5]">
+            <button id="pos-btn-open-mitra-modal" type="button"
+                    class="pos-tactile w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white border border-[#D5CCC0] hover:border-[#E52329] text-xs font-bold text-[#181512] inline-flex items-center justify-center gap-2">
+              <svg class="w-4 h-4 text-[#E52329]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <line x1="19" x2="19" y1="8" y2="14"/>
+                <line x1="22" x2="16" y1="11" y2="11"/>
+              </svg>
+              <span>Tambah Mitra Baru</span>
+            </button>
+            <button id="pos-btn-open-menu-sidebar" type="button"
+                    class="pos-tactile w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-bold inline-flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/>
+                <path d="M12 5v14"/>
+              </svg>
+              <span>Tambah Menu Baru</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Tabbed Menu Grid & Riwayat -->
+    <section class="flex-1 min-w-0 w-full space-y-4">
+
+      <!-- Workspace Bar: Segmented Tabs + Quick Menu Button -->
+      <div class="bg-white border border-[#E6E0D6] rounded-2xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-1 p-1 rounded-xl bg-[#F3EFEA] border border-[#E6E0D6] overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Tampilan POS Pagi">
+            <button id="pos-tab-catalog" type="button" role="tab" aria-selected="true" aria-controls="pos-panel-catalog"
+                    class="pos-tactile px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold inline-flex items-center gap-2 bg-white text-[#181512] border border-[#E6E0D6]">
+              <svg class="w-4 h-4 text-[#E52329] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="7" height="7" x="3" y="3" rx="1"/>
+                <rect width="7" height="7" x="14" y="3" rx="1"/>
+                <rect width="7" height="7" x="14" y="14" rx="1"/>
+                <rect width="7" height="7" x="3" y="14" rx="1"/>
+              </svg>
+              <span>Katalog Menu</span>
+              <span id="pos-tab-catalog-count" class="tabular-nums px-1.5 py-0.5 rounded-md bg-[#F3EFEA] text-[#5C554E] text-xs font-bold">0</span>
+            </button>
+
+            <button id="pos-tab-history" type="button" role="tab" aria-selected="false" aria-controls="pos-panel-history"
+                    class="pos-tactile px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold inline-flex items-center gap-2 text-[#5C554E] border border-transparent hover:text-[#181512]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M12 7v5l4 2"/>
+              </svg>
+              <span>Riwayat Pagi Ini</span>
+              <span id="pos-tab-history-count" class="tabular-nums px-1.5 py-0.5 rounded-md bg-[#F3EFEA] text-[#5C554E] text-xs font-bold">0</span>
+            </button>
+          </div>
+
+          <button id="pos-btn-open-menu-top" type="button"
+                  class="pos-tactile min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D5CCC0] bg-[#FAF8F5] hover:bg-white text-xs font-bold text-[#181512] inline-flex items-center justify-center gap-1.5 self-start sm:self-auto shrink-0">
+            <svg class="w-4 h-4 text-[#E52329]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/>
+              <path d="M12 5v14"/>
+            </svg>
+            <span>Menu Baru</span>
+          </button>
+        </div>
+
+        <div id="pos-active-chips" class="hidden flex-wrap items-center gap-2 pt-2.5 border-t border-[#F3EFEA]"></div>
+      </div>
+
+      <!-- TAB 1: Compact Operational Menu Grid -->
+      <div id="pos-panel-catalog" role="tabpanel" aria-labelledby="pos-tab-catalog" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#5C554E] font-medium">
+          <span id="pos-grid-summary">Menampilkan menu...</span>
+          <span class="inline-flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#B45309]" aria-hidden="true"></span>
+              <span>Jadwal H-1</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#15803D]" aria-hidden="true"></span>
+              <span>Sudah Masuk</span>
+            </span>
+          </span>
+        </div>
+
+        <div id="pos-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+
+        <!-- Empty State -->
+        <div id="pos-grid-empty" class="hidden bg-white border border-dashed border-[#D5CCC0] rounded-2xl p-8 sm:p-12 text-center">
+          <div class="w-12 h-12 rounded-xl bg-[#F3EFEA] border border-[#E6E0D6] text-[#5C554E] flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+              <path d="M8 11h6"/>
+            </svg>
+          </div>
+          <h2 class="text-sm font-bold text-[#181512]">Tidak ada menu yang cocok</h2>
+          <p class="text-xs text-[#5C554E] mt-1 max-w-sm mx-auto">
+            Ubah kata kunci pencarian atau reset filter di samping. Jika menu belum terdaftar, tambahkan langsung sebagai menu baru.
+          </p>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <button id="pos-btn-empty-reset" type="button"
+                    class="pos-tactile min-h-[44px] px-4 py-2 rounded-xl border border-[#D5CCC0] bg-[#FAF8F5] text-xs font-bold text-[#181512]">
+              Reset Filter
+            </button>
+            <button id="pos-btn-empty-add-menu" type="button"
+                    class="pos-tactile min-h-[44px] px-4 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-bold">
+              Tambah Menu Baru
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Riwayat In-Take Pagi Ini -->
+      <div id="pos-panel-history" role="tabpanel" aria-labelledby="pos-tab-history" class="hidden space-y-3">
+        <div class="bg-white border border-[#E6E0D6] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#F3EFEA]">
+            <div>
+              <h2 class="text-sm font-bold text-[#181512] m-0">Riwayat In-Take Pagi Ini</h2>
+              <p id="pos-history-subtitle" class="text-xs text-[#5C554E] mt-0.5">{{ today_intakes|length }} catatan transaksi masuk hari ini</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <label for="pos-history-search" class="sr-only">Cari riwayat in-take</label>
+              <svg class="w-4 h-4 text-[#5C554E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="pos-history-search" type="search" autocomplete="off"
+                     placeholder="Cari menu atau mitra..."
+                     class="pos-search-input-compact min-h-[40px]" />
+            </div>
+          </div>
+
+          <div id="pos-history-list" class="space-y-2.5"></div>
+
+          <div id="pos-history-empty" class="hidden border border-dashed border-[#D5CCC0] rounded-xl p-8 text-center">
+            <p class="text-sm font-bold text-[#181512]">Belum ada transaksi masuk</p>
+            <p class="text-xs text-[#5C554E] mt-1">
+              Pilih tab Katalog Menu lalu klik kartu menu untuk mulai mencatat barang masuk.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <!-- SLIDE-OVER QUICK INPUT DRAWER (Desktop Right 400px | Mobile Bottom Sheet) -->
+  <div id="pos-drawer-backdrop" class="pos-drawer-backdrop fixed inset-0 z-50 bg-[#181512]/50 backdrop-blur-[2px]" aria-hidden="true"></div>
+  <aside id="pos-drawer-panel"
+         class="pos-drawer-panel fixed z-50 bottom-0 left-0 right-0 sm:top-0 sm:left-auto sm:w-[400px] sm:max-w-[95vw] max-h-[90vh] sm:max-h-none bg-white border-t sm:border-t-0 sm:border-l border-[#E6E0D6] rounded-t-2xl sm:rounded-none flex flex-col shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="drawer-menu-title" aria-hidden="true">
+
+    <div class="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+      <div class="w-10 h-1 rounded-full bg-[#D5CCC0]"></div>
     </div>
-</div>
 
+    <div class="px-5 py-4 border-b border-[#E6E0D6] flex items-start justify-between gap-3 shrink-0">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <span id="drawer-category-badge" class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#F3EFEA] text-[#5C554E] border border-[#E6E0D6]">
+            Kategori
+          </span>
+          <span id="drawer-h1-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
+            Jadwal H-1
+          </span>
+        </div>
+        <h2 id="drawer-menu-title" class="pos-display text-base font-extrabold text-[#181512] leading-snug m-0">
+          Nama Menu
+        </h2>
+        <p id="drawer-partner-name" class="text-xs text-[#5C554E] mt-0.5 font-medium">
+          Mitra UMKM
+        </p>
+      </div>
+      <button id="pos-btn-close-drawer" type="button" aria-label="Tutup panel input"
+              class="pos-tactile w-11 h-11 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C554E] hover:text-[#181512] flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="pos-drawer-form" method="POST" enctype="multipart/form-data" class="flex-1 overflow-y-auto pos-thin-scroll p-5 space-y-5">
+      <input type="hidden" name="product" id="drawer-product-id" value="">
+      <input type="hidden" name="partner" id="drawer-partner-id" value="">
+
+      <div id="pos-drawer-error" role="alert" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"></div>
+
+      <div id="drawer-existing-banner" class="hidden p-3 rounded-xl bg-[#ECFDF3] border border-[#BBF7D0] text-[#166534] text-xs font-semibold flex items-start gap-2.5">
+        <svg class="w-4 h-4 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <path d="m9 11 3 3L22 4"/>
+        </svg>
+        <span id="drawer-existing-text" class="leading-relaxed">Sudah masuk hari ini.</span>
+      </div>
+
+      <div class="space-y-3">
+        <label for="drawer-qty-input" class="block text-xs font-bold text-[#181512]">
+          Kuantitas Masuk (Pcs)
+        </label>
+        <input id="drawer-qty-input" name="stock_in" type="number" min="1" step="1" value="20" required class="tabular-nums" />
+
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-step="-5" class="pos-qty-step-btn pos-tactile min-h-[44px] rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F3EFEA] text-xs font-bold tabular-nums text-[#181512]">-5</button>
+          <button type="button" data-step="-1" class="pos-qty-step-btn pos-tactile min-h-[44px] rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] hover:bg-[#F3EFEA] text-xs font-bold tabular-nums text-[#181512]">-1</button>
+          <button type="button" data-step="5" class="pos-qty-step-btn pos-tactile min-h-[44px] rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] text-xs font-bold tabular-nums">+5</button>
+          <button type="button" data-step="10" class="pos-qty-step-btn pos-tactile min-h-[44px] rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] text-xs font-bold tabular-nums">+10</button>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="block text-xs font-medium text-[#5C554E]">Pilihan cepat</span>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-preset="10" class="pos-qty-preset-btn pos-tactile min-h-[38px] rounded-lg border border-[#E6E0D6] bg-white hover:bg-[#FAF8F5] text-xs font-semibold tabular-nums text-[#181512]">10 pcs</button>
+            <button type="button" data-preset="20" class="pos-qty-preset-btn pos-tactile min-h-[38px] rounded-lg border border-[#E6E0D6] bg-white hover:bg-[#FAF8F5] text-xs font-semibold tabular-nums text-[#181512]">20 pcs</button>
+            <button type="button" data-preset="30" class="pos-qty-preset-btn pos-tactile min-h-[38px] rounded-lg border border-[#E6E0D6] bg-white hover:bg-[#FAF8F5] text-xs font-semibold tabular-nums text-[#181512]">30 pcs</button>
+            <button type="button" data-preset="50" class="pos-qty-preset-btn pos-tactile min-h-[38px] rounded-lg border border-[#E6E0D6] bg-white hover:bg-[#FAF8F5] text-xs font-semibold tabular-nums text-[#181512]">50 pcs</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label for="drawer-proof-input" class="block text-xs font-bold text-[#181512]">
+          Foto Bukti Serah Terima Fisik (Retensi H+7)
+        </label>
+        <input id="drawer-proof-input" name="proof_photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only" />
+
+        <label id="drawer-proof-dropzone" for="drawer-proof-input"
+               class="pos-tactile flex flex-col items-center justify-center gap-1.5 p-5 rounded-xl border-2 border-dashed border-[#D5CCC0] bg-[#FAF8F5] hover:border-[#E52329] text-center">
+          <div class="w-10 h-10 rounded-xl bg-white border border-[#E6E0D6] flex items-center justify-center text-[#5C554E]">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+              <circle cx="12" cy="13" r="3"/>
+            </svg>
+          </div>
+          <span class="text-xs font-bold text-[#181512]">Ambil Foto atau Pilih Gambar</span>
+          <span class="text-xs text-[#5C554E]">JPG/PNG/WebP maks. 5 MB, dibersihkan H+7</span>
+        </label>
+
+        <div id="drawer-proof-preview" class="hidden p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] flex items-center gap-3">
+          <img id="drawer-proof-img" src="" alt="Pratinjau foto bukti" class="w-14 h-14 rounded-lg object-cover border border-[#E6E0D6] shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div id="drawer-proof-name" class="text-xs font-bold text-[#181512] truncate">foto.jpg</div>
+            <div id="drawer-proof-size" class="text-xs text-[#5C554E] tabular-nums mt-0.5">0 KB</div>
+            <div class="mt-1.5 flex items-center gap-3">
+              <label for="drawer-proof-input" class="text-xs font-bold text-[#E52329] hover:underline">Ganti</label>
+              <button id="pos-btn-remove-proof" type="button" class="text-xs font-semibold text-[#5C554E] hover:text-[#181512]">Hapus</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E0D6] flex items-center justify-between gap-2 text-xs">
+        <span class="text-[#5C554E] font-medium">Estimasi nilai jual (Rp10.000/pcs)</span>
+        <span id="drawer-subtotal-label" class="font-extrabold tabular-nums text-[#181512]">Rp 200.000</span>
+      </div>
+    </form>
+
+    <div class="p-4 sm:p-5 border-t border-[#E6E0D6] bg-white shrink-0 space-y-2">
+      <button id="pos-btn-submit-drawer" type="submit" form="pos-drawer-form"
+              class="pos-tactile w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2">
+        Simpan In-Take Barang
+      </button>
+      <p class="text-xs text-center text-[#5C554E] m-0">
+        Filter & pencarian aktif tetap terjaga setelah simpan
+      </p>
+    </div>
+  </aside>
+
+  <!-- MODAL: Tambah Mitra Baru -->
+  <div id="modal-tambah-mitra" class="pos-modal-backdrop fixed inset-0 z-50 bg-[#181512]/50 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-mitra-title" aria-hidden="true">
+    <div class="pos-modal-card w-full max-w-md bg-white border border-[#E6E0D6] rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between gap-3">
+        <h2 id="modal-mitra-title" class="pos-display text-base font-extrabold text-[#181512] m-0">Tambah Mitra Baru</h2>
+        <button type="button" data-close-pos-modal="modal-tambah-mitra" aria-label="Tutup modal"
+                class="pos-tactile w-9 h-9 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C554E] flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="form-quick-partner" class="p-5 space-y-3.5">
+        <div id="quick-partner-feedback" role="alert" class="hidden p-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200"></div>
+
+        <div>
+          <label for="quick-partner-name" class="block text-xs font-bold text-[#181512] mb-1">
+            Nama Mitra UMKM <span class="text-[#E52329]">*</span>
+          </label>
+          <input id="quick-partner-name" name="name" type="text" required placeholder="Contoh: Bu Rini Risoles" class="pos-field" />
+        </div>
+
+        <div>
+          <label for="quick-partner-phone" class="block text-xs font-bold text-[#181512] mb-1">
+            Nomor WhatsApp
+          </label>
+          <input id="quick-partner-phone" name="phone_number" type="text" placeholder="0812xxxxxxxx" class="pos-field" />
+        </div>
+
+        <div>
+          <label for="quick-partner-bank" class="block text-xs font-bold text-[#181512] mb-1">
+            Bank / E-Wallet (Opsional)
+          </label>
+          <input id="quick-partner-bank" name="bank_name" type="text" placeholder="BCA / BRI / DANA / Mandiri" class="pos-field" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="quick-partner-acc-name" class="block text-xs font-bold text-[#181512] mb-1">Atas Nama</label>
+            <input id="quick-partner-acc-name" name="bank_account_name" type="text" placeholder="Nama pemilik" class="pos-field" />
+          </div>
+          <div>
+            <label for="quick-partner-acc-num" class="block text-xs font-bold text-[#181512] mb-1">No Rekening</label>
+            <input id="quick-partner-acc-num" name="bank_account_number" type="text" placeholder="No rek / HP" class="pos-field" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" data-close-pos-modal="modal-tambah-mitra"
+                  class="pos-tactile min-h-[44px] px-4 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-xs font-bold text-[#181512]">
+            Batal
+          </button>
+          <button id="btn-submit-quick-partner" type="submit"
+                  class="pos-tactile min-h-[44px] px-5 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-extrabold">
+            Simpan &amp; Pilih Mitra
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Tambah Menu Baru -->
+  <div id="modal-tambah-menu" class="pos-modal-backdrop fixed inset-0 z-50 bg-[#181512]/50 backdrop-blur-[2px] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-menu-title" aria-hidden="true">
+    <div class="pos-modal-card w-full max-w-md bg-white border border-[#E6E0D6] rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E6E0D6] flex items-center justify-between gap-3">
+        <h2 id="modal-menu-title" class="pos-display text-base font-extrabold text-[#181512] m-0">Tambah Menu Baru</h2>
+        <button type="button" data-close-pos-modal="modal-tambah-menu" aria-label="Tutup modal"
+                class="pos-tactile w-9 h-9 rounded-lg border border-[#E6E0D6] bg-[#FAF8F5] text-[#5C554E] flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="form-quick-menu" class="p-5 space-y-3.5">
+        <div id="quick-menu-feedback" role="alert" class="hidden p-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200"></div>
+
+        <div>
+          <label for="quick-menu-partner" class="block text-xs font-bold text-[#181512] mb-1">
+            Mitra UMKM <span class="text-[#E52329]">*</span>
+          </label>
+          <select id="quick-menu-partner" name="partner_id" required class="no-tomselect pos-field"></select>
+        </div>
+
+        <div>
+          <label for="quick-menu-name" class="block text-xs font-bold text-[#181512] mb-1">
+            Nama Menu <span class="text-[#E52329]">*</span>
+          </label>
+          <input id="quick-menu-name" name="name" type="text" required placeholder="Contoh: Lemper Ayam Bakar" class="pos-field" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="quick-menu-category" class="block text-xs font-bold text-[#181512] mb-1">
+              Kategori <span class="text-[#E52329]">*</span>
+            </label>
+            <select id="quick-menu-category" name="category" required class="no-tomselect pos-field">
+              {% for code, label in category_choices %}
+              <option value="{{ code }}" {% if code == 'snack' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="quick-menu-qty" class="block text-xs font-bold text-[#181512] mb-1">
+              Masuk Awal (Pcs)
+            </label>
+            <input id="quick-menu-qty" name="initial_stock_in" type="number" min="0" step="1" placeholder="0" class="pos-field tabular-nums" />
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" data-close-pos-modal="modal-tambah-menu"
+                  class="pos-tactile min-h-[44px] px-4 py-2 rounded-xl border border-[#E6E0D6] bg-[#FAF8F5] text-xs font-bold text-[#181512]">
+            Batal
+          </button>
+          <button id="btn-submit-quick-menu" type="submit"
+                  class="pos-tactile min-h-[44px] px-5 py-2 rounded-xl bg-[#E52329] hover:bg-[#C4191F] text-white text-xs font-extrabold">
+            Simpan Menu
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] flex justify-end pointer-events-none" aria-live="polite" aria-atomic="true">
+    <div id="pos-toast" class="pos-toast max-w-sm w-full sm:w-auto bg-white border border-[#E6E0D6] rounded-xl shadow-2xl px-4 py-3 flex items-center gap-3">
+      <div id="pos-toast-icon" class="w-8 h-8 rounded-lg bg-[#ECFDF3] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center shrink-0"></div>
+      <div class="min-w-0 flex-1">
+        <p id="pos-toast-message" class="text-xs font-bold text-[#181512] m-0 leading-snug"></p>
+        <button id="pos-toast-action" type="button" class="hidden mt-1 text-xs font-extrabold text-[#E52329] hover:underline"></button>
+      </div>
+    </div>
+  </div>
+
+  {{ pos_data|json_script:"pos-initial-data" }}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="{% static 'js/pos-intake.js' %}?v=20261005_v4"></script>
+<script src="{% static 'js/pos-intake.js' %}?v=20261228_grid1"></script>
 {% endblock %}
